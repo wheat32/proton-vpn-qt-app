@@ -2,6 +2,6 @@
     "app_version": "1.14.1",
     "prerelease": false,
     "cli_version_tested_min": "1.0.0",
-    "cli_version_tested_max": "1.1.1"
+    "cli_version_tested_max": "1.1.2"
 }
 
