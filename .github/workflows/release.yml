@@ -5,8 +5,10 @@ on:
     branches:
       - main
 
+# Read-only by default: the build jobs run third-party tools that can see the
+# token. Only the release job below gets write access.
 permissions:
-  contents: write   # needed to create releases and upload assets
+  contents: read
 
 # One run at a time, so two pushes of the same new version cannot both publish it.
 concurrency:
@@ -262,6 +264,7 @@ jobs:
           chmod +x build-appimage_standalone.sh
           ./build-appimage_standalone.sh
         env:
+          APPIMAGE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # signed-in GitHub API rate limit
           APPIMAGE_EXTRACT_AND_RUN: "1"
 
       - name: Upload artifact
@@ -307,6 +310,7 @@ jobs:
           chmod +x build-appimage_standalone.sh
           ./build-appimage_standalone.sh
         env:
+          APPIMAGE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # signed-in GitHub API rate limit
           APPIMAGE_EXTRACT_AND_RUN: "1"
           APPIMAGE_VARIANT_SUFFIX: "compat"
 
@@ -349,6 +353,7 @@ jobs:
           chmod +x build-appimage_standalone.sh
           ./build-appimage_standalone.sh
         env:
+          APPIMAGE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # signed-in GitHub API rate limit
           APPIMAGE_EXTRACT_AND_RUN: "1"
 
       - name: Upload artifact
@@ -436,6 +441,8 @@ jobs:
     runs-on: ubuntu-26.04
     needs: [check-version, build-native, build-flatpak, build-flatpak-arm64, build-appimage-standalone, build-appimage-standalone-compat, build-appimage-standalone-arm64, build-appimage-lite, build-appimage-lite-arm64]
     if: needs.check-version.outputs.publish == 'true'
+    permissions:
+      contents: write   # needed to create releases and upload assets
 
     steps:
       - name: Checkout
