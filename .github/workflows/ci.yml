@@ -7,6 +7,10 @@ on:
       - dev
   workflow_dispatch:
 
+# CI only reads: the build jobs run third-party tools that can see the token.
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build Native x86_64 (Ubuntu)
@@ -212,6 +216,7 @@ jobs:
           chmod +x build-appimage_standalone.sh
           ./build-appimage_standalone.sh
         env:
+          APPIMAGE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # signed-in GitHub API rate limit
           APPIMAGE_EXTRACT_AND_RUN: "1"
 
       - name: Confirm AppImage exists
@@ -253,6 +258,7 @@ jobs:
           chmod +x build-appimage_standalone.sh
           ./build-appimage_standalone.sh
         env:
+          APPIMAGE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # signed-in GitHub API rate limit
           APPIMAGE_EXTRACT_AND_RUN: "1"
           APPIMAGE_VARIANT_SUFFIX: "compat"
 
@@ -294,6 +300,7 @@ jobs:
           chmod +x build-appimage_standalone.sh
           ./build-appimage_standalone.sh
         env:
+          APPIMAGE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # signed-in GitHub API rate limit
           APPIMAGE_EXTRACT_AND_RUN: "1"
 
       - name: Confirm AppImage exists

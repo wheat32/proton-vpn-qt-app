@@ -447,14 +447,24 @@ PYTHON_CACHE="${BUILD_ROOT}/python-standalone"
 SYSTEM_PY_VER=$(python3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
 info "System Python: ${SYSTEM_PY_VER}, fetching matching python-build-standalone"
 
-if [[ ! -d "${PYTHON_CACHE}/python" ]]; then
-    info "Resolving latest python-build-standalone release..."
-    PBS_URL=$(python3 -c "
-import urllib.request, json, sys
+# The GitHub API sometimes refuses CI runners with "rate limit exceeded", so the
+# lookup is tried 3 times: right away, then after 1 minute, then after 3 more.
+PBS_RETRY_WAITS=(60 180)
+
+# Prints the download URL of the matching asset, or nothing if the release has none.
+# CI sets APPIMAGE_GITHUB_TOKEN to the workflow's token for the higher signed-in
+# rate limit; local builds leave it unset and look up anonymously.
+resolve_pbs_url() {
+    python3 -c "
+import urllib.request, json, os, sys
 py_ver = f'{sys.version_info.major}.{sys.version_info.minor}'
+headers = {'User-Agent': 'build-appimage'}
+token = os.environ.get('APPIMAGE_GITHUB_TOKEN', '')
+if token:
+    headers['Authorization'] = f'Bearer {token}'
 req = urllib.request.Request(
     'https://api.github.com/repos/indygreg/python-build-standalone/releases/latest',
-    headers={'User-Agent': 'build-appimage'})
+    headers=headers)
 with urllib.request.urlopen(req, timeout=30) as r:
     data = json.loads(r.read())
 for asset in data['assets']:
@@ -464,7 +474,20 @@ for asset in data['assets']:
             n.endswith('.tar.gz')):
         print(asset['browser_download_url'])
         break
-")
+"
+}
+
+if [[ ! -d "${PYTHON_CACHE}/python" ]]; then
+    info "Resolving latest python-build-standalone release..."
+    PBS_TRIES=$(( ${#PBS_RETRY_WAITS[@]} + 1 ))
+    PBS_TRY=1
+    until PBS_URL=$(resolve_pbs_url); do
+        (( PBS_TRY < PBS_TRIES )) || die "Could not look up the python-build-standalone release after ${PBS_TRIES} tries"
+        PBS_WAIT=${PBS_RETRY_WAITS[PBS_TRY - 1]}
+        warn "python-build-standalone lookup failed (try ${PBS_TRY} of ${PBS_TRIES}), retrying in ${PBS_WAIT} s..."
+        sleep "${PBS_WAIT}"
+        PBS_TRY=$(( PBS_TRY + 1 ))
+    done
     [[ -n "${PBS_URL}" ]] || die "Could not find python-build-standalone ${SYSTEM_PY_VER} asset"
     info "Downloading portable Python: $(basename "${PBS_URL}")..."
     mkdir -p "${PYTHON_CACHE}"
