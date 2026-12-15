@@ -8,8 +8,15 @@
 #include "../widgets/pixmapCache.h"
 #include "../widgets/serverContextMenu.h"
 #include "../widgets/starButton.h"
+#include "../dialogs/measureDialog.h"
+#include "../rating/ratingFormat.h"
+#include "../rating/ratingStore.h"
+#include "../rating/relativeTime.h"
 
 #include <algorithm>
+#include <optional>
+#include <utility>
+#include <QDateTime>
 #include <QDialog>
 #include <QEvent>
 #include <QMouseEvent>
@@ -143,6 +150,18 @@ constexpr int WIDE_FEATURE_ICON_SIZE   = 16;
 constexpr int WIDE_FEATURE_BOX_SIZE    = 24;
 constexpr int NARROW_FEATURE_ICON_SIZE = 14;
 constexpr int NARROW_FEATURE_BOX_SIZE  = 20;
+
+// The cities' Latency and Download columns: shown from this width of the
+// list, and their least widths, which grow to fit a translated title with its
+// sort arrow (see columnWidth()). Values sit this far from a column's right
+// edge, as the header's text does (style.qss).
+constexpr int CITY_COLUMNS_MIN_WIDTH = 440;
+constexpr int LATENCY_COLUMN_W       = 84;
+constexpr int DOWNLOAD_COLUMN_W      = 100;
+const QString SORT_UP_ARROW          = QStringLiteral(" ▲");
+const QString SORT_DOWN_ARROW        = QStringLiteral(" ▼");
+constexpr int COLUMN_TEXT_PADDING    = 12;
+constexpr const char* NUMERIC_COLUMN_PROPERTY = "numeric";
 constexpr int NARROW_ROW_H_MARGIN      = 8;
 constexpr int NARROW_ROW_V_MARGIN      = 6;
 constexpr int NARROW_ROW_BUTTON_HEIGHT = 26;
@@ -383,6 +402,54 @@ void addFeatureIcons(QHBoxLayout* layout, QWidget* row, const QString& features,
         layout->addWidget(iconLabel, 0, Qt::AlignVCenter);
     }
 }
+
+// A city column's header text.
+QString columnTitle(const LocationSort::Key key)
+{
+    switch (key)
+    {
+        case LocationSort::Key::Latency:
+            return QCoreApplication::translate("CountriesPage", "Latency");
+
+        case LocationSort::Key::Download:
+            return QCoreApplication::translate("CountriesPage", "Download");
+
+        default:
+            return QCoreApplication::translate("CountriesPage", "City");
+    }
+}
+
+// A numeric column's width: `minimum`, or its header's title with a sort arrow
+// when that is wider.
+int columnWidth(QPushButton* header, const LocationSort::Key key, const int minimum)
+{
+    header->setText(columnTitle(key) + SORT_DOWN_ARROW);
+    header->ensurePolished();
+    return std::max(minimum, header->sizeHint().width());
+}
+
+// A Latency or Download cell: the value, and on hover when it was measured.
+QLabel* makeMeasurementCell(QWidget* row, const std::optional<RatingStore::Reading>& reading, const QString& text,
+                            const int width)
+{
+    QLabel* cell = new QLabel(reading.has_value() == true ? text : RatingFormat::none(), row);
+    cell->setObjectName(QStringLiteral("cityLabel"));
+    cell->setFixedWidth(width);
+    cell->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    cell->setContentsMargins(0, 0, COLUMN_TEXT_PADDING, 0);
+    if (reading.has_value() == true)
+    {
+        QString tip = QCoreApplication::translate("CountriesPage", "Measured %1 (%2)")
+                          .arg(RelativeTime::describe(reading->measuredAt, QDateTime::currentDateTimeUtc()),
+                               RelativeTime::exact(reading->measuredAt));
+        if (reading->server.isEmpty() == false)
+        {
+            tip += QLatin1Char('\n') + QCoreApplication::translate("CountriesPage", "Through %1").arg(reading->server);
+        }
+        cell->setToolTip(tip);
+    }
+    return cell;
+}
 } // namespace
 
 // ============================================================
@@ -431,11 +498,27 @@ CountriesPage::CountriesPage(VpnManager* manager, QWidget* parent, const Mode mo
 
     //  Header row
     QHBoxLayout* headerRow = new QHBoxLayout();
+    m_headerRow = headerRow;
 
     m_countriesLabel = new QLabel(tr("Countries"), this);
     m_countriesLabel->setObjectName(QStringLiteral("sectionTitle"));
     headerRow->addWidget(m_countriesLabel);
     headerRow->addStretch();
+
+    // Not in the chooser dialog, which is for picking.
+    if (m_mode == Mode::Connect)
+    {
+        m_measureBtn = new QPushButton(tr("Measure Latency"), this);
+        m_measureBtn->setObjectName(QStringLiteral("secondaryButton"));
+        m_measureBtn->setFixedHeight(REFRESH_BUTTON_HEIGHT);
+        m_measureBtn->setToolTip(tr("Measure how quickly every server answers. It takes a few seconds, "
+                                    "with the VPN off."));
+        connect(m_measureBtn, &QPushButton::clicked, this, [this]()
+        {
+            MeasureDialog::run(m_manager, ServerRater::Kind::Latency, QString(), QString(), window());
+        });
+        headerRow->addWidget(m_measureBtn);
+    }
 
     m_refreshBtn = new QPushButton(tr("↻ Refresh"), this);
     m_refreshBtn->setObjectName(QStringLiteral("secondaryButton"));
@@ -589,6 +672,14 @@ CountriesPage::CountriesPage(VpnManager* manager, QWidget* parent, const Mode mo
         }
     });
 
+    connect(&RatingStore::instance(), &RatingStore::changed, this, [this]()
+    {
+        if (m_cityColumns == true)
+        {
+            refillWideCities();
+        }
+    });
+
     // Determine initial layout mode based on current width
     m_narrowMode = width() < NARROW_THRESHOLD;
     m_wideWidget->setVisible(m_narrowMode == false);
@@ -622,6 +713,7 @@ void CountriesPage::setSplitView(const bool split)
     splitter->addWidget(m_citiesPane);
     m_stackSplitter->setVisible(split);
     m_listSplitter->setVisible(split == false);
+    fitHeaderButtons();
     if (split == true)
     {
         resetStackSizes();
@@ -728,6 +820,11 @@ bool CountriesPage::eventFilter(QObject* obj, QEvent* event)
     {
         updateCountryGridSize();
     }
+    // Not before the cities list is made: the countries list is filtered first.
+    if (m_citiesList != nullptr && obj == m_citiesList->viewport() && event->type() == QEvent::Resize)
+    {
+        updateCityColumns();
+    }
     // A right-click opens the location's menu and leaves the selection alone:
     // a left-click selects, and the cities shown and the Connect button
     // follow it, which a right-click selecting another row would leave behind.
@@ -799,8 +896,38 @@ void CountriesPage::buildWideLayout(QVBoxLayout* parent)
     m_citiesLabel = new ElideLabel(tr("Cities"), m_citiesPane);
     m_citiesLabel->setObjectName(QStringLiteral("listHeader"));
     citiesLayout->addWidget(m_citiesLabel);
-    m_citiesList = new QListWidget(m_citiesPane);
+    m_citiesList = new HeaderListWidget(m_citiesPane);
     m_citiesList->setObjectName(QStringLiteral("serverList"));
+    // The columns' header: sorts by a column when it is clicked.
+    m_cityHeader = new QWidget();
+    m_cityHeader->setObjectName(QStringLiteral("cityColumnsHeader"));
+    m_cityHeader->setAttribute(Qt::WA_StyledBackground);
+    QHBoxLayout* headerLayout = new QHBoxLayout(m_cityHeader);
+    headerLayout->setContentsMargins(0, 0, 0, 0);
+    headerLayout->setSpacing(CITY_ROW_SPACING);
+    const auto makeHeaderButton = [this, headerLayout](const LocationSort::Key key, const int width)
+    {
+        QPushButton* button = new QPushButton(m_cityHeader);
+        button->setObjectName(QStringLiteral("columnHeader"));
+        button->setCursor(Qt::PointingHandCursor);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setProperty(NUMERIC_COLUMN_PROPERTY, key != LocationSort::Key::Name);
+        if (width > 0)
+        {
+            button->setFixedWidth(columnWidth(button, key, width));
+        }
+        headerLayout->addWidget(button, width > 0 ? 0 : 1);
+        connect(button, &QPushButton::clicked, this, [this, key]()
+        {
+            sortCitiesBy(key);
+        });
+        return button;
+    };
+    m_cityNameHeader     = makeHeaderButton(LocationSort::Key::Name, 0);
+    m_cityLatencyHeader  = makeHeaderButton(LocationSort::Key::Latency, LATENCY_COLUMN_W);
+    m_cityDownloadHeader = makeHeaderButton(LocationSort::Key::Download, DOWNLOAD_COLUMN_W);
+    m_citiesList->setHeader(m_cityHeader);
+    updateCityHeader();
     m_citiesList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     // Rows laid out again on every resize: they carry widgets (feature icons,
     // the star) along their right edge, which otherwise keep the width the
@@ -897,11 +1024,34 @@ void CountriesPage::buildNarrowLayout(QVBoxLayout* parent)
 void CountriesPage::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
+    fitHeaderButtons();
     const bool shouldBeNarrow = m_splitView == false && event->size().width() < NARROW_THRESHOLD;
     if (shouldBeNarrow != m_narrowMode)
     {
         switchLayout(shouldBeNarrow);
     }
+}
+
+void CountriesPage::fitHeaderButtons() const
+{
+    const bool loading = m_countriesState == ListState::Loading;
+    const QString full = loading == true ? tr("Loading…") : tr("↻ Refresh");
+    // The chooser dialog has no Measure Latency button, so room for Refresh.
+    if (m_measureBtn == nullptr)
+    {
+        m_refreshBtn->setText(full);
+        return;
+    }
+    // The button's padding stays; only its text changes.
+    const QFontMetrics metrics(m_refreshBtn->font());
+    const int fullWidth = m_refreshBtn->sizeHint().width() - metrics.horizontalAdvance(m_refreshBtn->text())
+        + metrics.horizontalAdvance(full);
+    const int needed = m_headerRow->sizeHint().width() - m_refreshBtn->sizeHint().width() + fullWidth;
+    // From the page's width, which is current here; the layout's own geometry can lag behind it.
+    const QMargins margins = layout()->contentsMargins();
+    const bool fits = needed <= width() - margins.left() - margins.right();
+    m_refreshBtn->setText(fits == true ? full : QStringLiteral("↻"));
+    m_refreshBtn->setToolTip(fits == true ? QString() : loading == true ? full : tr("Refresh"));
 }
 
 void CountriesPage::switchLayout(const bool narrow)
@@ -936,8 +1086,8 @@ void CountriesPage::showCountriesLoading()
     m_countriesState = ListState::Loading;
     m_countriesSpinnerFrame = 0;
     m_refreshBtn->setEnabled(false);
-    m_refreshBtn->setText(tr("Loading…"));
     m_countriesLabel->setText(tr("Countries"));
+    fitHeaderButtons();
 
     const QString text = loadingCountriesText();
     m_countriesList->clear();
@@ -959,7 +1109,7 @@ void CountriesPage::showCountriesFailed()
     m_countriesSpinnerTimer->stop();
     m_countriesState = ListState::Failed;
     m_refreshBtn->setEnabled(true);
-    m_refreshBtn->setText(tr("↻ Refresh"));
+    fitHeaderButtons();
 
     const QString text = tr("The countries could not be loaded. Press Refresh to try again.");
     m_countriesList->clear();
@@ -1047,7 +1197,7 @@ void CountriesPage::onCountriesReady(const QMap<QString, QString>& countries)
     m_countriesState = ListState::Ready;
     m_allCountries = countries;
     m_refreshBtn->setEnabled(true);
-    m_refreshBtn->setText(tr("↻ Refresh"));
+    fitHeaderButtons();
     m_narrowStatusLabel->setVisible(false);
 
     // A selection the new list no longer has is no selection.
@@ -1107,6 +1257,7 @@ void CountriesPage::applyFilter()
 
     const CountryList matching = matchingCountries();
     m_countriesLabel->setText(tr("Countries (%1)").arg(matching.size()));
+    fitHeaderButtons();
 
     // A selected country that is not listed stays selected: it is shown
     // again as soon as the search or the filters let it back in.
@@ -1584,8 +1735,43 @@ void CountriesPage::fillWideCities(const CityList& cities)
     anyItem->setBackground(FASTEST_ROW_TINT);
     anyItem->setSizeHint(QSize(0, LIST_ROW_HEIGHT));
     m_citiesList->addItem(anyItem);
+    if (m_cityColumns == true)
+    {
+        // The country's own, beside the text the list draws.
+        QWidget* row = new QWidget();
+        row->setAttribute(Qt::WA_TranslucentBackground);
+        QHBoxLayout* hbox = new QHBoxLayout(row);
+        hbox->setContentsMargins(0, 0, 0, 0);
+        hbox->setSpacing(CITY_ROW_SPACING);
+        hbox->addStretch();
+        addMeasurementCells(hbox, row, QString());
+        m_citiesList->setItemWidget(anyItem, row);
+    }
 
-    for (const auto& [city, features] : passing)
+    CityList ordered = passing;
+    if (m_cityColumns == true)
+    {
+        const RatingStore& store = RatingStore::instance();
+        QList<LocationSort::Row> rows;
+        for (int i = 0; i < passing.size(); ++i)
+        {
+            const QString& city = passing.at(i).first;
+            const std::optional<RatingStore::Reading> latency = store.latencyAt(m_selectedCode, city);
+            const std::optional<RatingStore::Reading> download = store.downloadAt(m_selectedCode, city);
+            rows.append({.name = GeoUtils::cityWithRegion(m_selectedCode, city),
+                         .latency = latency.has_value() == true ? std::optional<double>(latency->value) : std::nullopt,
+                         .download = download.has_value() == true ? std::optional<double>(download->value)
+                                                                  : std::nullopt,
+                         .index = i});
+        }
+        LocationSort::sort(rows, m_citySortKey, m_citySortOrder);
+        ordered.clear();
+        for (const LocationSort::Row& row : rows)
+        {
+            ordered.append(passing.at(row.index));
+        }
+    }
+    for (const auto& [city, features] : ordered)
     {
         addWideCityItem(city, features);
     }
@@ -1647,12 +1833,80 @@ void CountriesPage::addWideCityItem(const QString& city, const QString& features
             makeStarButton(m_selectedCode, m_selectedCountry, city, row),
             0, Qt::AlignVCenter);
     }
+    if (m_cityColumns == true)
+    {
+        addMeasurementCells(hbox, row, city);
+    }
 
     QListWidgetItem* item = new QListWidgetItem();
     item->setData(Qt::UserRole, city);
     item->setSizeHint(QSize(0, LIST_ROW_HEIGHT));
     m_citiesList->addItem(item);
     m_citiesList->setItemWidget(item, row);
+}
+
+void CountriesPage::addMeasurementCells(QHBoxLayout* layout, QWidget* row, const QString& city) const
+{
+    const RatingStore& store = RatingStore::instance();
+    const std::optional<RatingStore::Reading> latency = store.latencyAt(m_selectedCode, city);
+    const std::optional<RatingStore::Reading> download = store.downloadAt(m_selectedCode, city);
+    layout->addWidget(makeMeasurementCell(row, latency,
+                                          latency.has_value() == true ? RatingFormat::latency(latency->value)
+                                                                      : QString(),
+                                          m_cityLatencyHeader->width()));
+    layout->addWidget(makeMeasurementCell(row, download,
+                                          download.has_value() == true ? RatingFormat::download(download->value)
+                                                                       : QString(),
+                                          m_cityDownloadHeader->width()));
+}
+
+void CountriesPage::refillWideCities()
+{
+    if (m_narrowMode == true || m_countriesState != ListState::Ready || m_selectionHidden == true) return;
+    if (m_selectedCode.isEmpty() == true || m_cityCache.contains(m_selectedCode) == false) return;
+    fillWideCities(m_cityCache.value(m_selectedCode));
+}
+
+void CountriesPage::updateCityColumns()
+{
+    const bool columns = m_citiesList->width() >= CITY_COLUMNS_MIN_WIDTH;
+    if (columns == m_cityColumns) return;
+    m_cityColumns = columns;
+    m_citiesList->setHeaderVisible(columns);
+    // After the resize that got here, not inside it.
+    QTimer::singleShot(0, this, &CountriesPage::refillWideCities);
+}
+
+void CountriesPage::sortCitiesBy(const LocationSort::Key key)
+{
+    if (key == m_citySortKey)
+    {
+        m_citySortOrder = m_citySortOrder == Qt::AscendingOrder ? Qt::DescendingOrder : Qt::AscendingOrder;
+    }
+    else
+    {
+        m_citySortKey = key;
+        m_citySortOrder = LocationSort::firstOrder(key);
+    }
+    updateCityHeader();
+    refillWideCities();
+}
+
+void CountriesPage::updateCityHeader() const
+{
+    for (const auto& [button, key] : {std::pair{m_cityNameHeader, LocationSort::Key::Name},
+                                      std::pair{m_cityLatencyHeader, LocationSort::Key::Latency},
+                                      std::pair{m_cityDownloadHeader, LocationSort::Key::Download}})
+    {
+        const QString title = columnTitle(key);
+        const bool sorted = key == m_citySortKey;
+        button->setText(sorted == false
+                            ? title
+                            : title + (m_citySortOrder == Qt::AscendingOrder ? SORT_UP_ARROW : SORT_DOWN_ARROW));
+        button->setToolTip(key == LocationSort::Key::Name ? tr("Sort by name")
+                           : key == LocationSort::Key::Latency ? tr("Sort by latency: the lowest is the nearest")
+                                                               : tr("Sort by download speed"));
+    }
 }
 
 // ============================================================

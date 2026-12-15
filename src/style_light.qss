@@ -361,6 +361,27 @@ QLabel#listHeader {
     padding: 4px 0;
 }
 
+/*  The header of the Countries page's city columns, which sorts by a column
+    when it is clicked (see CountriesPage::updateCityColumns()).  */
+QWidget#cityColumnsHeader {
+    background-color: transparent;
+    border-bottom: 1px solid #c8c8d8;
+}
+QPushButton#columnHeader {
+    background-color: transparent;
+    border: none;
+    color: #5a5a7a;
+    font-weight: bold;
+    padding: 6px 12px;
+    text-align: left;
+}
+QPushButton#columnHeader[numeric="true"] {
+    text-align: right;
+}
+QPushButton#columnHeader:hover {
+    color: #1a1a2e;
+}
+
 QWidget#infoCard {
     background-color: #ffffff;
     border-radius: 8px;

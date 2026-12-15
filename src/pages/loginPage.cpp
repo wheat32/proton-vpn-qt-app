@@ -550,12 +550,12 @@ void LoginPage::togglePasswordVisibility() const
 void LoginPage::checkPrereleaseBanner()
 {
     const AppVersion::Info& version = AppVersion::embedded();
-    if (version.prerelease == false) return;
+    if (version.isPrerelease() == false) return;
 
     const QString msg = tr(
         "You are running a <b>pre-release</b> version of this app (<b>v%1</b>). "
         "It may contain bugs or incomplete features. Use with caution.")
-        .arg(version.appVersion.toHtmlEscaped());
+        .arg(version.fullVersion().toHtmlEscaped());
 
     m_prereleaseBanner = new InfoBanner(msg, this);
     connect(m_prereleaseBanner, &InfoBanner::dismissed, this, [this]()

@@ -37,7 +37,7 @@ AboutDialog::AboutDialog(const QString& installedCliVersion, QWidget* parent)
     // Versions from the embedded version.json resource
     const AppVersion::Info& version = AppVersion::embedded();
     const QString appVersion    = version.appVersion.isEmpty() == true ? QStringLiteral("unknown")
-                                                                       : version.appVersion;
+                                                                       : version.fullVersion();
     const QString cliVersionMin = version.cliTestedMin;
     const QString cliVersionMax = version.cliTestedMax;
 

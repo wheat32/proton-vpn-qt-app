@@ -248,11 +248,30 @@ add_qt_test(tst_connectQueue
     ../cli/connectQueue.h
 )
 
-#  AppVersion (header-only; the real version.json is embedded for embedded())
+#  AppVersion (header-only; the real version.json is embedded for embedded(),
+#  and ReleaseVersion checks the update check can read its version)
 add_qt_test(tst_appVersion
     tst_appVersion.cpp
     ../appVersion.h
+    ../releaseVersion.h
+    ../releaseVersion.cpp
     version.qrc
+)
+
+#  ReleaseVersion
+add_qt_test(tst_releaseVersion
+    tst_releaseVersion.cpp
+    ../releaseVersion.h
+    ../releaseVersion.cpp
+)
+
+#  ReleaseFeed
+add_qt_test(tst_releaseFeed
+    tst_releaseFeed.cpp
+    ../releaseFeed.h
+    ../releaseFeed.cpp
+    ../releaseVersion.h
+    ../releaseVersion.cpp
 )
 
 #  Migrations (the file steps, against a scratch directory)
@@ -284,3 +303,58 @@ add_qt_test(tst_numberSpinner
     ../widgets/numberSpinner.h
 )
 target_link_libraries(tst_numberSpinner Qt6::Widgets Qt6::Svg)
+
+#  RelativeTime ("5 minutes ago", "yesterday at 5:30 PM")
+add_qt_test(tst_relativeTime
+    tst_relativeTime.cpp
+    ../rating/relativeTime.h
+    ../rating/relativeTime.cpp
+)
+
+#  LatencyStats (header-only: medians, which runs are kept, per location)
+add_qt_test(tst_latencyStats
+    tst_latencyStats.cpp
+    ../rating/latencyStats.h
+    ../cli/serverList.h
+)
+
+#  ThroughputMeter (header-only)
+add_qt_test(tst_throughputMeter
+    tst_throughputMeter.cpp
+    ../rating/throughputMeter.h
+)
+
+#  LocationSort (header-only: the Countries page's columns)
+add_qt_test(tst_locationSort
+    tst_locationSort.cpp
+    ../rating/locationSort.h
+)
+
+#  RatingFormat and ProbeSettings (header-only)
+add_qt_test(tst_ratingFormat
+    tst_ratingFormat.cpp
+    ../rating/ratingFormat.h
+    ../rating/probeSettings.h
+    ../appConfig.h
+)
+
+#  RatingStore (the measurements file, against a scratch data directory)
+add_qt_test(tst_ratingStore
+    tst_ratingStore.cpp
+    ../rating/ratingStore.h
+    ../rating/ratingStore.cpp
+    ../rating/latencyStats.h
+    ../appConfig.h
+    ../appConfig.cpp
+    ../fileLogger.h
+    ../fileLogger.cpp
+)
+
+#  LatencyProber (against a server on this machine)
+add_qt_test(tst_latencyProber
+    tst_latencyProber.cpp
+    ../rating/latencyProber.h
+    ../rating/latencyProber.cpp
+    ../rating/probeSettings.h
+)
+target_link_libraries(tst_latencyProber Qt6::Network)

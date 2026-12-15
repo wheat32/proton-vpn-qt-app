@@ -19,6 +19,9 @@ public:
     // background (see statusCheckSeconds()). It always asks right after a
     // connect or disconnect and when the window is shown.
     enum class StatusCheck { Frequent, Balanced, Relaxed, Off };
+    // How many servers a latency measurement contacts at once (see
+    // rating/probeSettings.h): more is quicker, fewer is steadier.
+    enum class MeasurementSpeed { Fast, Balanced, Thorough };
 
     static AppConfig &instance();
 
@@ -63,6 +66,16 @@ public:
     static StatusCheck statusCheckFromName(const QString& name);
     // Seconds between two background checks; STATUS_CHECK_NEVER for Off.
     static int statusCheckSeconds(StatusCheck value);
+    // Measure the servers' latency at startup, before any auto-connect.
+    bool measureLatencyAtStartup() const;
+    MeasurementSpeed measurementSpeed() const;
+    // Single source of truth for the MeasurementSpeed <-> config-string mapping: the
+    // names saved in app.json, never shown (Settings shows translated labels).
+    static QString measurementSpeedName(MeasurementSpeed value);
+    // The reverse; anything unrecognized is Balanced, the default.
+    static MeasurementSpeed measurementSpeedFromName(const QString& name);
+    // Drop latency and download results older than a day (see RatingStore).
+    bool forgetOldMeasurements() const;
     bool showLocationPicker() const;
     bool showFavoritesDropdown() const;
     // Whether the VPN page shows the Countries list beside it in a wide
@@ -97,6 +110,9 @@ public:
     void setGlobeAnimation(GlobeAnimation value);
     void setGlobePauseWhenUnfocused(bool value);
     void setStatusCheck(StatusCheck value);
+    void setMeasureLatencyAtStartup(bool value);
+    void setMeasurementSpeed(MeasurementSpeed value);
+    void setForgetOldMeasurements(bool value);
     void setShowLocationPicker(bool value);
     void setShowFavoritesDropdown(bool value);
     void setShowCountriesSidebar(bool value);
@@ -148,6 +164,9 @@ private:
     GlobeAnimation m_globeAnimation = GlobeAnimation::Auto;
     bool m_globePauseWhenUnfocused = false;
     StatusCheck m_statusCheck = StatusCheck::Balanced;
+    bool m_measureLatencyAtStartup = false;
+    MeasurementSpeed m_measurementSpeed = MeasurementSpeed::Balanced;
+    bool m_forgetOldMeasurements = true;
     bool m_showLocationPicker = true;
     bool m_showFavoritesDropdown = true;
     bool m_showCountriesSidebar = true;

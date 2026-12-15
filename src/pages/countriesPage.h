@@ -10,9 +10,12 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include "../vpnManager.h"
+#include "../rating/locationSort.h"
 #include "../widgets/elidaLabel.h"
+#include "../widgets/headerListWidget.h"
 
 class GripSplitter;
+class QHBoxLayout;
 class QSplitter;
 
 // ---------------------------------------------------------------------------
@@ -107,6 +110,7 @@ private:
 
     QLineEdit*   m_searchEdit     = nullptr;
     QPushButton* m_refreshBtn     = nullptr;
+    QHBoxLayout* m_headerRow      = nullptr;
     QLabel*      m_countriesLabel = nullptr;
 
     QPushButton* m_bubbleAll        = nullptr;
@@ -122,9 +126,24 @@ private:
     QWidget*     m_countriesPane = nullptr;
     QWidget*     m_citiesPane    = nullptr;
     QListWidget* m_countriesList = nullptr;
-    QListWidget* m_citiesList    = nullptr;
+    HeaderListWidget* m_citiesList = nullptr;
     ElideLabel*  m_citiesLabel   = nullptr;
     QPushButton* m_connectBtn    = nullptr;
+
+    // The cities' Latency and Download columns and their header, shown once
+    // the pane is wide enough (see updateCityColumns()), and the column the
+    // cities are sorted by.
+    bool m_cityColumns = false;
+    QWidget* m_cityHeader = nullptr;
+    QPushButton* m_cityNameHeader = nullptr;
+    QPushButton* m_cityLatencyHeader = nullptr;
+    QPushButton* m_cityDownloadHeader = nullptr;
+    LocationSort::Key m_citySortKey = LocationSort::Key::Name;
+    Qt::SortOrder m_citySortOrder = Qt::AscendingOrder;
+    // Measures every server's latency (the Countries page's own only).
+    QPushButton* m_measureBtn = nullptr;
+    // Shortens Refresh to its arrow when the header row cannot fit it in full.
+    void fitHeaderButtons() const;
 
     // Narrow layout. m_narrowStatusLabel (the loading and failure message)
     // lives for as long as the page does and is only shown and hidden;
@@ -197,6 +216,18 @@ private:
     void showWideCities();
     void fillWideCities(const CityList& cities);
     void addWideCityItem(const QString& city, const QString& features) const;
+    // The selected country's cities again, from the cache: after a sort, or
+    // new measurements.
+    void refillWideCities();
+    // Shows the cities' columns when the pane is wide enough for them.
+    void updateCityColumns();
+    // Sorts the cities by a column; the other way when they already are.
+    void sortCitiesBy(LocationSort::Key key);
+    // The column headers' sort arrows.
+    void updateCityHeader() const;
+    // A row's Latency and Download cells: a city's, or the country's for an
+    // empty city.
+    void addMeasurementCells(QHBoxLayout* layout, QWidget* row, const QString& city) const;
 
     // An accordion section's rows: the cached cities the filters leave, or a
     // single message.

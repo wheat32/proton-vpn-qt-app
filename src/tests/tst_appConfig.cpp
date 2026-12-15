@@ -185,6 +185,40 @@ private slots:
         QCOMPARE(AppConfig::statusCheckSeconds(AppConfig::StatusCheck::Off), AppConfig::STATUS_CHECK_NEVER);
     }
 
+    //  Server measurements
+    void defaults_measurementSettings()
+    {
+        QCOMPARE(AppConfig::instance().measureLatencyAtStartup(), false);
+        QVERIFY(AppConfig::instance().measurementSpeed() == AppConfig::MeasurementSpeed::Balanced);
+        QCOMPARE(AppConfig::instance().forgetOldMeasurements(), true);
+    }
+
+    void setMeasurementSettings_storeValues()
+    {
+        AppConfig& config = AppConfig::instance();
+        config.setMeasureLatencyAtStartup(true);
+        config.setMeasurementSpeed(AppConfig::MeasurementSpeed::Thorough);
+        config.setForgetOldMeasurements(false);
+        QCOMPARE(config.measureLatencyAtStartup(), true);
+        QVERIFY(config.measurementSpeed() == AppConfig::MeasurementSpeed::Thorough);
+        QCOMPARE(config.forgetOldMeasurements(), false);
+        config.setMeasureLatencyAtStartup(false);
+        config.setMeasurementSpeed(AppConfig::MeasurementSpeed::Balanced);
+        config.setForgetOldMeasurements(true);
+    }
+
+    void measurementSpeedFromName_roundTripsAndDefaultsToBalanced()
+    {
+        for (const AppConfig::MeasurementSpeed value : {AppConfig::MeasurementSpeed::Fast,
+                                                        AppConfig::MeasurementSpeed::Balanced,
+                                                        AppConfig::MeasurementSpeed::Thorough})
+        {
+            QVERIFY(AppConfig::measurementSpeedFromName(AppConfig::measurementSpeedName(value)) == value);
+        }
+        QVERIFY(AppConfig::measurementSpeedFromName(QStringLiteral("ludicrous")) == AppConfig::MeasurementSpeed::Balanced);
+        QVERIFY(AppConfig::measurementSpeedFromName(QString()) == AppConfig::MeasurementSpeed::Balanced);
+    }
+
     void globeAnimationName_eachValue_isDistinct()
     {
         QCOMPARE(AppConfig::globeAnimationName(AppConfig::GlobeAnimation::Auto), QStringLiteral("auto"));

@@ -11,6 +11,7 @@
 #include "../uiHelpers.h"
 #include "../cli/platformUtils.h"
 #include "../quickSettingIds.h"
+#include "../rating/ratingStore.h"
 #include "../dialogs/aboutDialog.h"
 #include "../dialogs/natpmpcDialog.h"
 #include "../dialogs/reconnectDialog.h"
@@ -122,6 +123,13 @@ constexpr AppConfig::StatusCheck STATUS_CHECK_CHOICES[] = {
     AppConfig::StatusCheck::Balanced,
     AppConfig::StatusCheck::Relaxed,
     AppConfig::StatusCheck::Off,
+};
+
+// The Latency Measurement choices, in the order the combo lists them.
+constexpr AppConfig::MeasurementSpeed MEASUREMENT_SPEED_CHOICES[] = {
+    AppConfig::MeasurementSpeed::Fast,
+    AppConfig::MeasurementSpeed::Balanced,
+    AppConfig::MeasurementSpeed::Thorough,
 };
 
 constexpr int THEME_IDX_SYSTEM              = 0;
@@ -537,6 +545,26 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                              .section = Section::App, .row = row, .control = toggle});
         }
 
+        // Measure Latency at Startup
+        {
+            auto [row, rl] = makeSettingRow(startupCard,
+                                            tr("Measure Latency at Startup"),
+                                            tr("Measure how quickly every server answers each time the app "
+                                               "starts, with the VPN off. Auto-connect waits for it, which "
+                                               "takes a few seconds. Skipped when the VPN is already connected."));
+            ToggleWithStatus* toggle = new ToggleWithStatus(row);
+            toggle->setOn(AppConfig::instance().measureLatencyAtStartup(), false);
+            connect(toggle, &ToggleWithStatus::toggled, this, [](const bool on)
+            {
+                AppConfig::instance().setMeasureLatencyAtStartup(on);
+            });
+            rl->addWidget(toggle);
+            addStartup(row);
+            addQuickSetting({.id = QuickSettingIds::MEASURE_LATENCY_AT_STARTUP,
+                             .label = tr("Measure Latency at Startup"), .section = Section::App, .row = row,
+                             .control = toggle});
+        }
+
         //  Section: Window
         addHeader(tr("Window"));
         auto [windowCard, windowLayout] = makeAppCard();
@@ -832,6 +860,88 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
             addQuickSetting({.id = QuickSettingIds::STATUS_CHECK, .label = tr("Background Status Checks"),
                              .section = Section::App, .kind = Kind::Combo, .row = row,
                              .control = statusCombo});
+        }
+
+        //  Advanced > Server Measurements
+        addSectionHeader(advancedContent, advancedLayout, tr("Server Measurements"));
+        auto [measureCard, measureLayout] = addSectionCard(advancedContent, advancedLayout);
+
+        {
+            auto [row, rl] = makeSettingRow(measureCard,
+                                            tr("Latency Measurement"),
+                                            tr("How many servers a latency measurement contacts at once. "
+                                               "<b>Fast</b> finishes soonest; <b>Thorough</b> takes longer, "
+                                               "but a busy network or router throws it off less."));
+            StyledComboBox* speedCombo = new StyledComboBox(row);
+            // In the order of MEASUREMENT_SPEED_CHOICES.
+            speedCombo->addItem(tr("Fast"));
+            speedCombo->addItem(tr("Balanced"));
+            speedCombo->addItem(tr("Thorough"));
+            speedCombo->setCurrentIndex(static_cast<int>(
+                std::ranges::find(MEASUREMENT_SPEED_CHOICES, AppConfig::instance().measurementSpeed())
+                - std::begin(MEASUREMENT_SPEED_CHOICES)));
+            connect(speedCombo, &QComboBox::currentIndexChanged, this, [](const int idx)
+            {
+                if (idx < 0 || idx >= static_cast<int>(std::size(MEASUREMENT_SPEED_CHOICES))) return;
+                AppConfig::instance().setMeasurementSpeed(MEASUREMENT_SPEED_CHOICES[idx]);
+            });
+            rl->addWidget(speedCombo);
+            measureLayout->addWidget(row);
+            addQuickSetting({.id = QuickSettingIds::MEASUREMENT_SPEED, .label = tr("Latency Measurement"),
+                             .section = Section::App, .kind = Kind::Combo, .row = row, .control = speedCombo});
+        }
+
+        {
+            addDivider(measureLayout, measureCard);
+            auto [row, rl] = makeSettingRow(measureCard,
+                                            tr("Forget Old Measurements"),
+                                            tr("Remove latency and download speed results more than 24 hours "
+                                               "old. Servers get busier and quieter through the day, so older "
+                                               "results can mislead."));
+            ToggleWithStatus* forgetToggle = new ToggleWithStatus(row);
+            forgetToggle->setOn(AppConfig::instance().forgetOldMeasurements(), false);
+            connect(forgetToggle, &ToggleWithStatus::toggled, this, [](const bool on)
+            {
+                AppConfig::instance().setForgetOldMeasurements(on);
+                RatingStore::instance().setForgetOld(on);
+            });
+            rl->addWidget(forgetToggle);
+            measureLayout->addWidget(row);
+            addQuickSetting({.id = QuickSettingIds::FORGET_OLD_MEASUREMENTS, .label = tr("Forget Old Measurements"),
+                             .section = Section::App, .row = row, .control = forgetToggle});
+        }
+
+        // Clear Measurements, while there are any
+        {
+            QWidget* clearRow = new QWidget(measureCard);
+            QVBoxLayout* cLayout = new QVBoxLayout(clearRow);
+            cLayout->setContentsMargins(0, 0, 0, 0);
+            cLayout->setSpacing(0);
+            QFrame* div = new QFrame(clearRow);
+            div->setFrameShape(QFrame::HLine);
+            div->setObjectName(QStringLiteral("divider"));
+            cLayout->addWidget(div);
+            auto [inner, rl] = makeSettingRow(clearRow,
+                                              tr("Clear Measurements"),
+                                              tr("Remove every latency and download speed result."));
+            QPushButton* clearBtn = new QPushButton(tr("Clear"), inner);
+            clearBtn->setObjectName(QStringLiteral("dangerButton"));
+            clearBtn->setCursor(Qt::PointingHandCursor);
+            connect(clearBtn, &QPushButton::clicked, this, [this]()
+            {
+                RatingStore::instance().clear();
+                ToastNotification::popup(this, tr("Measurements cleared."));
+            });
+            rl->addWidget(clearBtn);
+            cLayout->addWidget(inner);
+            measureLayout->addWidget(clearRow);
+            addQuickSetting({.id = QuickSettingIds::CLEAR_MEASUREMENTS, .label = tr("Clear Measurements"),
+                             .section = Section::App, .kind = Kind::Button, .row = clearRow, .control = clearBtn});
+            clearRow->setVisible(RatingStore::instance().isEmpty() == false);
+            connect(&RatingStore::instance(), &RatingStore::changed, clearRow, [clearRow]()
+            {
+                clearRow->setVisible(RatingStore::instance().isEmpty() == false);
+            });
         }
 
         //  Advanced > Logging

@@ -141,6 +141,7 @@ private:
     QSystemTrayIcon* m_trayIcon = nullptr;
     QAction* m_trayConnectAction = nullptr;
     bool m_startupAutoConnectPending = false; // auto-connect if the first known state is Disconnected
+    bool m_startupMeasurePending = false;     // measure latency first, likewise (see the .cpp)
     bool m_signedIn = false;             // an account is signed in
     bool m_sessionExpiredNotice = false; // the sign-out in progress was forced by an expired session
     VpnState m_lastNotifiedState = VpnState::Unknown;

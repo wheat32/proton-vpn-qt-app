@@ -17,6 +17,7 @@
 
 #include <QDialog>
 #include <QHBoxLayout>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QTextDocument>
@@ -1019,6 +1020,21 @@ VpnPage::VpnPage(VpnManager* manager, QWidget* parent)
                 m_activeCity = m_locationPicker->selectedCity();
                 emit connectRequested(m_localCountryCode, m_activeCity);
             }
+        }
+    });
+    // Right-click (or the Menu key) offers Reconnect while connected. Parented
+    // to the window: inside the page, its stylesheet would clear the menu's background.
+    m_powerBtn->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_powerBtn, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos)
+    {
+        QMenu menu(window());
+        QAction* reconnectAction = menu.addAction(tr("Reconnect"));
+        reconnectAction->setEnabled(m_currentState == VpnState::Connected);
+        const QAction* chosen = menu.exec(m_powerBtn->mapToGlobal(pos));
+        // Checked again: a status poll may have changed the state while the menu was open.
+        if (chosen == reconnectAction && m_currentState == VpnState::Connected)
+        {
+            emit reconnectRequested();
         }
     });
     topLayout->addWidget(m_powerBtn, 0, Qt::AlignCenter);
@@ -2190,12 +2206,12 @@ void VpnPage::onCitiesReady(const QString& countryCode,
 void VpnPage::checkPrereleaseBanner()
 {
     const AppVersion::Info& version = AppVersion::embedded();
-    if (version.prerelease == false) return;
+    if (version.isPrerelease() == false) return;
 
     const QString msg = tr(
         "You are running a <b>pre-release</b> version of this app (<b>v%1</b>). "
         "It may contain bugs or incomplete features. Use with caution.")
-        .arg(version.appVersion.toHtmlEscaped());
+        .arg(version.fullVersion().toHtmlEscaped());
 
     m_prereleaseBanner = addWarning(msg);
     connect(m_prereleaseBanner, &InfoBanner::dismissed, this, [this]()
