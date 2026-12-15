@@ -318,6 +318,14 @@ add_qt_test(tst_latencyStats
     ../cli/serverList.h
 )
 
+#  DownloadStats (header-only)
+add_qt_test(tst_downloadStats
+    tst_downloadStats.cpp
+    ../rating/downloadStats.h
+    ../rating/latencyStats.h
+    ../cli/serverList.h
+)
+
 #  ThroughputMeter (header-only)
 add_qt_test(tst_throughputMeter
     tst_throughputMeter.cpp
@@ -344,6 +352,7 @@ add_qt_test(tst_ratingStore
     ../rating/ratingStore.h
     ../rating/ratingStore.cpp
     ../rating/latencyStats.h
+    ../rating/downloadStats.h
     ../appConfig.h
     ../appConfig.cpp
     ../fileLogger.h

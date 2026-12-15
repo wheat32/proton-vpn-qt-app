@@ -1,5 +1,6 @@
 #include "serverRater.h"
 #include "downloadProbe.h"
+#include "downloadStats.h"
 #include "latencyStats.h"
 #include "ratingStore.h"
 #include "../appConfig.h"
@@ -10,6 +11,7 @@
 #include "../cli/statusMonitor.h"
 
 #include <QDateTime>
+#include <QLocale>
 #include <QSet>
 #include <QTimer>
 #include <algorithm>
@@ -21,6 +23,9 @@ constexpr int CONNECT_TIMEOUT_MS = 60000;
 constexpr int MS_PER_SECOND = 1000;
 // The download speed in the log.
 constexpr int LOG_SPEED_DECIMALS = 1;
+// A country's test stops when this many servers in a row from the start fail:
+// the speed test itself is likely out of reach.
+constexpr int GIVE_UP_AFTER_FAILURES = 5;
 } // namespace
 
 ServerRater::ServerRater(VpnManager* manager)
@@ -31,6 +36,11 @@ ServerRater::ServerRater(VpnManager* manager)
     connect(m_connectTimeout, &QTimer::timeout, this, [this]()
     {
         if (m_phase != Phase::Connecting) return;
+        if (m_serverRun == true)
+        {
+            skipServer(tr("Connecting to %1 took too long.").arg(m_current.name));
+            return;
+        }
         m_message = tr("Connecting to %1 took too long.").arg(placeName(m_countryCode, m_city));
         leave();
     });
@@ -68,6 +78,11 @@ void ServerRater::measure(const Kind kind, const QString& countryCode, const QSt
     m_ok = false;
     m_message.clear();
     m_resume.reset();
+    m_serverRun = false;
+    m_queue.clear();
+    m_total = 0;
+    m_measured = 0;
+    m_failed = 0;
 
     const VpnState state = m_manager->currentState();
     if (state == VpnState::Connected)
@@ -86,7 +101,8 @@ void ServerRater::measure(const Kind kind, const QString& countryCode, const QSt
 
     if (kind == Kind::Download)
     {
-        connectToPlace();
+        // The server list first: each result counts toward its city's and country's median.
+        loadServers();
         return;
     }
     if (state == VpnState::Connected)
@@ -163,7 +179,7 @@ void ServerRater::onStateChanged(const VpnState state)
 
         case Phase::LoadingServers:
         case Phase::Probing:
-            if (vpnIsOff(state) == true) return;
+            if (m_kind == Kind::Download || vpnIsOff(state) == true) return;
             // Someone connected: through the VPN the answers would be wrong.
             m_prober->cancel();
             m_resume.reset();
@@ -179,6 +195,11 @@ void ServerRater::onStateChanged(const VpnState state)
             else if (state == VpnState::Error)
             {
                 m_connectTimeout->stop();
+                if (m_serverRun == true)
+                {
+                    skipServer(tr("Could not connect to %1.").arg(m_current.name));
+                    return;
+                }
                 m_message = tr("Could not connect to %1.").arg(placeName(m_countryCode, m_city));
                 leave();
             }
@@ -198,6 +219,11 @@ void ServerRater::onStateChanged(const VpnState state)
             {
                 m_resume.reset();
                 end(false, tr("The test was stopped because the VPN was disconnected."));
+                return;
+            }
+            if (m_serverRun == true)
+            {
+                skipServer(tr("The VPN connection dropped during the test."));
                 return;
             }
             m_message = tr("The VPN connection dropped during the test.");
@@ -239,17 +265,27 @@ void ServerRater::loadServers()
     ServerListCache& cache = ServerListCache::instance();
     if (cache.hasServers() == true)
     {
-        probeLatency();
+        onServersLoaded();
         return;
     }
     connect(&cache, &ServerListCache::loaded, this, [this]()
     {
         if (m_phase == Phase::LoadingServers)
         {
-            probeLatency();
+            onServersLoaded();
         }
     }, Qt::SingleShotConnection);
     cache.reload();
+}
+
+void ServerRater::onServersLoaded()
+{
+    if (m_kind == Kind::Latency)
+    {
+        probeLatency();
+        return;
+    }
+    startDownloads();
 }
 
 void ServerRater::probeLatency()
@@ -323,6 +359,97 @@ void ServerRater::onProbed(const LatencyProber::Result& result)
     leave();
 }
 
+void ServerRater::startDownloads()
+{
+    const ServerListCache& cache = ServerListCache::instance();
+    // Without the list a city's test still runs; its result then stands for the city alone.
+    if (cache.hasServers() == true)
+    {
+        m_servers = ServerList::serversAt(cache.servers(), m_countryCode, QString());
+    }
+    if (m_city.isEmpty() == false)
+    {
+        connectToPlace();
+        return;
+    }
+    if (cache.hasServers() == false)
+    {
+        m_message = tr("The Proton VPN CLI's server list could not be read.");
+        leave();
+        return;
+    }
+    m_queue = DownloadStats::targets(m_servers);
+    if (m_queue.isEmpty() == true)
+    {
+        m_message = tr("No servers here are online to measure.");
+        leave();
+        return;
+    }
+    m_serverRun = true;
+    m_total = static_cast<int>(m_queue.size());
+    DBG_APP(QStringLiteral("Measuring the download speed of %1 servers in %2.").arg(m_total).arg(m_countryCode));
+    nextServer();
+}
+
+void ServerRater::nextServer()
+{
+    if (m_queue.isEmpty() == true)
+    {
+        finishServers();
+        return;
+    }
+    m_current = m_queue.takeFirst();
+    m_retried = false;
+    m_controlsConnection = true;
+    setServerPhase(Phase::Connecting, tr("%1 of %2: connecting to %3…")
+                                          .arg(QLocale().toString(m_total - m_queue.size()),
+                                               QLocale().toString(m_total), m_current.name));
+    m_connectTimeout->start();
+    m_manager->connectTo({.country = m_countryCode, .city = m_current.city, .server = m_current.name});
+}
+
+void ServerRater::skipServer(const QString& reason)
+{
+    DBG_APP(QStringLiteral("Skipping %1: %2").arg(m_current.name, reason));
+    ++m_failed;
+    if (m_measured == 0 && m_failed >= GIVE_UP_AFTER_FAILURES)
+    {
+        m_message = tr("None of the first %n servers could be measured, so the test was stopped.", nullptr,
+                       m_failed)
+                  + QStringLiteral("\n\n") + reason;
+        m_queue.clear();
+        leave();
+        return;
+    }
+    nextServer();
+}
+
+void ServerRater::finishServers()
+{
+    DBG_APP(QStringLiteral("Download speed measured through %1 of %2 servers.").arg(m_measured).arg(m_total));
+    m_ok = m_measured > 0;
+    if (m_measured == 0)
+    {
+        m_message = tr("None of the servers could be measured.");
+    }
+    else if (m_failed == 1)
+    {
+        m_message = tr("1 server could not be measured; the others were.");
+    }
+    else if (m_failed > 1)
+    {
+        m_message = tr("%Ln servers could not be measured; the others were.", nullptr, m_failed);
+    }
+    leave();
+}
+
+void ServerRater::setServerPhase(const Phase phase, const QString& stage)
+{
+    setPhase(phase, stage);
+    // The servers finished before the current one.
+    emit progress(m_total - static_cast<int>(m_queue.size()) - 1, m_total);
+}
+
 void ServerRater::connectToPlace()
 {
     m_controlsConnection = true;
@@ -333,7 +460,16 @@ void ServerRater::connectToPlace()
 
 void ServerRater::startDownload()
 {
-    setPhase(Phase::Downloading, tr("Measuring the download speed…"));
+    if (m_serverRun == true)
+    {
+        setServerPhase(Phase::Downloading, tr("%1 of %2: measuring through %3…")
+                                               .arg(QLocale().toString(m_total - m_queue.size()),
+                                                    QLocale().toString(m_total), m_current.name));
+    }
+    else
+    {
+        setPhase(Phase::Downloading, tr("Measuring the download speed…"));
+    }
     if (m_download != nullptr)
     {
         m_download->deleteLater();
@@ -347,21 +483,59 @@ void ServerRater::startDownload()
 void ServerRater::onDownloaded(const bool ok, const double mbps, const QString& error)
 {
     if (m_phase != Phase::Downloading) return;
-    if (ok == true)
+    if (ok == false && m_retried == false)
     {
-        const QString server = StatusMonitor::parseServerName(m_manager->connectedServer());
-        DBG_APP(QStringLiteral("Download speed through %1: %2 Mbps.")
-                    .arg(server.isEmpty() == true ? QStringLiteral("an unknown server") : server)
-                    .arg(mbps, 0, 'f', LOG_SPEED_DECIMALS));
-        RatingStore::instance().recordDownload(m_countryCode, m_city, server, mbps, QDateTime::currentDateTimeUtc());
-        m_ok = true;
+        // A new connection sometimes carries nothing for a few seconds; once more before giving up.
+        DBG_APP(QStringLiteral("Download test failed, trying again: ") + error);
+        m_retried = true;
+        startDownload();
+        return;
     }
-    else
+    if (ok == false)
     {
         DBG_APP(QStringLiteral("Download test failed: ") + error);
+        if (m_serverRun == true)
+        {
+            skipServer(tr("The download test did not work: %1").arg(error));
+            return;
+        }
         m_message = tr("The download test did not work: %1").arg(error);
+        leave();
+        return;
+    }
+
+    const QString server = m_serverRun == true ? m_current.name
+                                               : StatusMonitor::parseServerName(m_manager->connectedServer());
+    DBG_APP(QStringLiteral("Download speed through %1: %2 Mbps.")
+                .arg(server.isEmpty() == true ? QStringLiteral("an unknown server") : server)
+                .arg(mbps, 0, 'f', LOG_SPEED_DECIMALS));
+    recordDownload(server, m_serverRun == true ? m_current.city : m_city, mbps);
+    ++m_measured;
+    m_ok = true;
+    if (m_serverRun == true)
+    {
+        nextServer();
+        return;
     }
     leave();
+}
+
+void ServerRater::recordDownload(const QString& server, const QString& city, const double mbps)
+{
+    RatingStore& store = RatingStore::instance();
+    QHash<QString, double> byServer = store.serverDownloads();
+    if (server.isEmpty() == false)
+    {
+        byServer.insert(server, mbps);
+    }
+    QList<DownloadStats::LocationDownload> locations =
+        DownloadStats::medians(m_servers, byServer, m_countryCode, city);
+    if (locations.isEmpty() == true)
+    {
+        // Not in the server list, or no list: the result stands for its city alone.
+        locations.append({.countryCode = m_countryCode, .city = city, .mbps = mbps, .count = 1, .server = server});
+    }
+    store.recordDownload(server, mbps, locations, QDateTime::currentDateTimeUtc());
 }
 
 void ServerRater::leave()
@@ -388,6 +562,8 @@ void ServerRater::end(const bool ok, const QString& message)
     m_controlsConnection = false;
     m_resume.reset();
     m_servers.clear();
+    m_serverRun = false;
+    m_queue.clear();
     emit finished(ok, message);
 }
 

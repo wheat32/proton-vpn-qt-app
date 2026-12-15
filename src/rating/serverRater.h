@@ -19,8 +19,9 @@ class VpnManager;
 //
 // Latency is measured with the VPN off: through it every server would seem as
 // near as the one connected to. Download speed is measured by connecting to
-// the location for a few seconds. Either way, a VPN that was connected is
-// connected again to the same place afterwards. One measurement at a time;
+// a city for a few seconds, or for a country to each of its servers in turn
+// (see DownloadStats::targets()), each result saved as it comes. Either way, a
+// VPN that was connected is connected again to the same place afterwards. One measurement at a time;
 // MainWindow sends no notifications while one has the VPN connecting or
 // disconnecting (controlsConnection()).
 // ---------------------------------------------------------------------------
@@ -38,6 +39,10 @@ public:
     // Between two measurements of every server's latency: back-to-back runs
     // of thousands of connections can swamp a home router.
     static constexpr int FULL_RUN_COOLDOWN_S = 60;
+    // Roughly how long a country's download test spends on each server:
+    // switching to it (2.5 to 3 s) and the test (4 s), as measured on a
+    // 200 Mbps line.
+    static constexpr int SECONDS_PER_SERVER = 8;
 
     explicit ServerRater(VpnManager* manager);
 
@@ -61,7 +66,8 @@ public:
 signals:
     // What is being done, for the progress dialog.
     void stageChanged(const QString& text);
-    // Tries done out of all of them, while latency is measured.
+    // Tries done out of all of them while latency is measured; servers done
+    // out of all of them in a country's download test.
     void progress(int done, int total);
     // `message` says what went wrong, or what else happened; a canceled
     // measurement has neither `ok` nor a message.
@@ -83,11 +89,21 @@ private:
     void onStateChanged(VpnState state);
     void setPhase(Phase phase, const QString& stage);
     void loadServers();
+    void onServersLoaded();
     void probeLatency();
     void onProbed(const LatencyProber::Result& result);
+    void startDownloads();
     void connectToPlace();
+    // A country's test: the next of its servers, or the end.
+    void nextServer();
+    // Gives up on the server being tested, saying why, and goes on to the next.
+    void skipServer(const QString& reason);
+    void finishServers();
+    // A step of a country's test, with how far it has come.
+    void setServerPhase(Phase phase, const QString& stage);
     void startDownload();
     void onDownloaded(bool ok, double mbps, const QString& error);
+    void recordDownload(const QString& server, const QString& city, double mbps);
     // Puts the VPN back as it was (connected again, or off), then ends.
     void leave();
     void end(bool ok, const QString& message);
@@ -102,6 +118,16 @@ private:
     QString m_countryCode;
     QString m_city;
     QList<ServerList::Server> m_servers;     // the ones being measured
+    // A country's download test: the servers still to test, the one being
+    // tested, and how many there are, were measured and could not be.
+    bool m_serverRun = false;
+    QList<ServerList::Server> m_queue;
+    ServerList::Server m_current;
+    int m_total = 0;
+    int m_measured = 0;
+    int m_failed = 0;
+    // The test through the current connection was tried a second time.
+    bool m_retried = false;
     std::optional<ConnectRequest> m_resume;  // where to connect again after
     bool m_controlsConnection = false;
     bool m_canceled = false;

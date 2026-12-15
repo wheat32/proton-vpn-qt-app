@@ -442,7 +442,12 @@ QLabel* makeMeasurementCell(QWidget* row, const std::optional<RatingStore::Readi
         QString tip = QCoreApplication::translate("CountriesPage", "Measured %1 (%2)")
                           .arg(RelativeTime::describe(reading->measuredAt, QDateTime::currentDateTimeUtc()),
                                RelativeTime::exact(reading->measuredAt));
-        if (reading->server.isEmpty() == false)
+        if (reading->count > 1)
+        {
+            tip += QLatin1Char('\n')
+                 + QCoreApplication::translate("CountriesPage", "The median of %Ln servers", nullptr, reading->count);
+        }
+        else if (reading->server.isEmpty() == false)
         {
             tip += QLatin1Char('\n') + QCoreApplication::translate("CountriesPage", "Through %1").arg(reading->server);
         }

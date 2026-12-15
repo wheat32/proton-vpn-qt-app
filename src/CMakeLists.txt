@@ -84,6 +84,7 @@ set(SOURCES
         cli/platformUtils.h
         rating/downloadProbe.h
         rating/downloadProbe.cpp
+        rating/downloadStats.h
         rating/latencyProber.h
         rating/latencyProber.cpp
         rating/latencyStats.h

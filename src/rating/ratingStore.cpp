@@ -22,6 +22,7 @@ const QString DOWNLOAD_BY_LOCATION   = QStringLiteral("download_by_location");
 const QString VALUE_KEY              = QStringLiteral("value");
 const QString MEASURED_AT_KEY        = QStringLiteral("measured_at");
 const QString SERVER_KEY             = QStringLiteral("server");
+const QString COUNT_KEY              = QStringLiteral("count");
 
 QString filePath()
 {
@@ -41,6 +42,10 @@ QJsonObject toJson(const QHash<QString, RatingStore::Reading>& readings)
         {
             reading[SERVER_KEY] = it->server;
         }
+        if (it->count > 0)
+        {
+            reading[COUNT_KEY] = it->count;
+        }
         obj[it.key()] = reading;
     }
     return obj;
@@ -56,7 +61,8 @@ QHash<QString, RatingStore::Reading> fromJson(const QJsonObject& obj)
         if (measuredAt.isValid() == false || reading.value(VALUE_KEY).isDouble() == false) continue;
         readings.insert(it.key(), {.value = reading.value(VALUE_KEY).toDouble(),
                                    .measuredAt = measuredAt.toUTC(),
-                                   .server = reading.value(SERVER_KEY).toString()});
+                                   .server = reading.value(SERVER_KEY).toString(),
+                                   .count = reading.value(COUNT_KEY).toInt()});
     }
     return readings;
 }
@@ -112,6 +118,23 @@ std::optional<RatingStore::Reading> RatingStore::downloadOfServer(const QString&
     return fresh(m_downloadByServer, server);
 }
 
+std::optional<RatingStore::Reading> RatingStore::latencyOfAddress(const QString& address) const
+{
+    return fresh(m_latencyByAddress, address);
+}
+
+QHash<QString, double> RatingStore::serverDownloads() const
+{
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    QHash<QString, double> speeds;
+    for (auto it = m_downloadByServer.constBegin(); it != m_downloadByServer.constEnd(); ++it)
+    {
+        if (isOld(*it, now) == true) continue;
+        speeds.insert(it.key(), it->value);
+    }
+    return speeds;
+}
+
 QHash<QString, int> RatingStore::addressLatencies() const
 {
     const QDateTime now = QDateTime::currentDateTimeUtc();
@@ -148,14 +171,19 @@ void RatingStore::recordLatency(const QHash<QString, int>& byAddress,
     emit changed();
 }
 
-void RatingStore::recordDownload(const QString& countryCode, const QString& city, const QString& server,
-                                 const double mbps, const QDateTime& measuredAt)
+void RatingStore::recordDownload(const QString& server, const double mbps,
+                                 const QList<DownloadStats::LocationDownload>& locations, const QDateTime& measuredAt)
 {
-    const Reading reading{.value = mbps, .measuredAt = measuredAt.toUTC(), .server = server};
-    m_downloadByLocation.insert(locationKey(countryCode, city), reading);
+    const QDateTime at = measuredAt.toUTC();
     if (server.isEmpty() == false)
     {
-        m_downloadByServer.insert(server, reading);
+        m_downloadByServer.insert(server, {.value = mbps, .measuredAt = at, .server = server, .count = 0});
+    }
+    for (const DownloadStats::LocationDownload& location : locations)
+    {
+        m_downloadByLocation.insert(locationKey(location.countryCode, location.city),
+                                    {.value = location.mbps, .measuredAt = at, .server = location.server,
+                                     .count = location.count});
     }
     save();
     emit changed();

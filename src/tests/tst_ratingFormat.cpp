@@ -28,6 +28,17 @@ private slots:
         QCOMPARE(RatingFormat::download(1234.0, US), QStringLiteral("1,234 Mbps"));
     }
 
+    void roughDuration_minutesUnderTwoHoursThenHours()
+    {
+        QCOMPARE(RatingFormat::roughDuration(30), QStringLiteral("less than a minute"));
+        QCOMPARE(RatingFormat::roughDuration(60), QStringLiteral("about 1 minute"));
+        QCOMPARE(RatingFormat::roughDuration(89), QStringLiteral("about 1 minute"));
+        QCOMPARE(RatingFormat::roughDuration(36 * 8), QStringLiteral("about 5 minutes"));
+        QCOMPARE(RatingFormat::roughDuration(704 * 8), QStringLiteral("about 94 minutes"));
+        QCOMPARE(RatingFormat::roughDuration(2 * 60 * 60), QStringLiteral("about 2 hours"));
+        QCOMPARE(RatingFormat::roughDuration(5988 * 8), QStringLiteral("about 13 hours"));
+    }
+
     void none_isALoneDash()
     {
         QCOMPARE(RatingFormat::none().size(), 1);

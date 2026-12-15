@@ -13,7 +13,16 @@ QString storeFile()
 }
 
 // Over the day RatingStore keeps results for.
-constexpr qint64 OLDER_THAN_A_DAY_S = RatingStore::MAX_AGE_SECONDS + 60;
+constexpr qint64 MINUTE_S = 60;
+constexpr qint64 HOUR_S = 60 * MINUTE_S;
+constexpr qint64 OLDER_THAN_A_DAY_S = RatingStore::MAX_AGE_SECONDS + MINUTE_S;
+
+// The United States' download speed, as one test's median.
+QList<DownloadStats::LocationDownload> usMedian(const double mbps)
+{
+    return {{.countryCode = QStringLiteral("US"), .city = QString(), .mbps = mbps, .count = 1,
+             .server = QStringLiteral("US#1")}};
+}
 } // namespace
 
 class TstRatingStore : public QObject
@@ -54,6 +63,18 @@ private slots:
         QCOMPARE(store.addressLatencies().value(QStringLiteral("1.2.3.4")), 44);
     }
 
+    void latencyOfAddress_givesTheValueAndWhenItWasMeasured()
+    {
+        RatingStore& store = RatingStore::instance();
+        const QDateTime measuredAt = QDateTime::currentDateTimeUtc().addSecs(-MINUTE_S);
+        store.recordLatency({{QStringLiteral("5.6.7.8"), 31}}, {}, measuredAt);
+        const std::optional<RatingStore::Reading> reading = store.latencyOfAddress(QStringLiteral("5.6.7.8"));
+        QVERIFY(reading.has_value() == true);
+        QCOMPARE(reading->value, 31.0);
+        QCOMPARE(reading->measuredAt.toSecsSinceEpoch(), measuredAt.toSecsSinceEpoch());
+        QVERIFY(store.latencyOfAddress(QStringLiteral("9.9.9.9")).has_value() == false);
+    }
+
     void recordLatency_replacesThoseMeasuredAndKeepsTheRest()
     {
         RatingStore& store = RatingStore::instance();
@@ -64,17 +85,27 @@ private slots:
         QCOMPARE(store.addressLatencies().value(QStringLiteral("b")), 20);
     }
 
-    void recordDownload_keepsTheSpeedAndServer()
+    void recordDownload_keepsTheServerAndItsLocationsMedians()
     {
         RatingStore& store = RatingStore::instance();
-        store.recordDownload(QStringLiteral("US"), QStringLiteral("Secaucus"), QStringLiteral("US-NJ#203"), 184.5,
+        store.recordDownload(QStringLiteral("US-NJ#203"), 184.5,
+                             {{.countryCode = QStringLiteral("US"), .city = QStringLiteral("Secaucus"), .mbps = 184.5,
+                               .count = 1, .server = QStringLiteral("US-NJ#203")},
+                              {.countryCode = QStringLiteral("US"), .city = QString(), .mbps = 120.0, .count = 7,
+                               .server = QString()}},
                              QDateTime::currentDateTimeUtc());
-        const std::optional<RatingStore::Reading> reading = store.downloadAt(QStringLiteral("US"),
-                                                                             QStringLiteral("Secaucus"));
-        QVERIFY(reading.has_value());
-        QCOMPARE(reading->value, 184.5);
-        QCOMPARE(reading->server, QStringLiteral("US-NJ#203"));
+        const std::optional<RatingStore::Reading> city = store.downloadAt(QStringLiteral("US"),
+                                                                          QStringLiteral("Secaucus"));
+        QVERIFY(city.has_value());
+        QCOMPARE(city->value, 184.5);
+        QCOMPARE(city->server, QStringLiteral("US-NJ#203"));
+        QCOMPARE(city->count, 1);
+        const std::optional<RatingStore::Reading> country = store.downloadAt(QStringLiteral("US"), QString());
+        QCOMPARE(country->value, 120.0);
+        QCOMPARE(country->count, 7);
+        QVERIFY(country->server.isEmpty());
         QCOMPARE(store.downloadOfServer(QStringLiteral("US-NJ#203"))->value, 184.5);
+        QCOMPARE(store.serverDownloads().value(QStringLiteral("US-NJ#203")), 184.5);
     }
 
     void results_areSavedAndReadBack()
@@ -84,12 +115,17 @@ private slots:
         store.recordLatency({{QStringLiteral("1.2.3.4"), 44}},
                             {{.countryCode = QStringLiteral("DE"), .city = QStringLiteral("Berlin"), .ms = 101}},
                             measuredAt);
-        store.recordDownload(QStringLiteral("DE"), QString(), QStringLiteral("DE#1"), 99.0, measuredAt);
+        store.recordDownload(QStringLiteral("DE#1"), 99.0,
+                             {{.countryCode = QStringLiteral("DE"), .city = QString(), .mbps = 99.0, .count = 3,
+                               .server = QStringLiteral("DE#1")}},
+                             measuredAt);
         store.reload();
         QCOMPARE(store.latencyAt(QStringLiteral("DE"), QStringLiteral("Berlin"))->value, 101.0);
         QCOMPARE(store.addressLatencies().value(QStringLiteral("1.2.3.4")), 44);
         const std::optional<RatingStore::Reading> download = store.downloadAt(QStringLiteral("DE"), QString());
         QCOMPARE(download->server, QStringLiteral("DE#1"));
+        QCOMPARE(download->count, 3);
+        QCOMPARE(store.downloadOfServer(QStringLiteral("DE#1"))->value, 99.0);
         // To the second, as the file keeps it.
         QCOMPARE(download->measuredAt.toSecsSinceEpoch(), measuredAt.toSecsSinceEpoch());
     }
@@ -97,7 +133,7 @@ private slots:
     void recording_emitsChanged()
     {
         QSignalSpy changed(&RatingStore::instance(), &RatingStore::changed);
-        RatingStore::instance().recordDownload(QStringLiteral("US"), QString(), QString(), 50.0,
+        RatingStore::instance().recordDownload(QStringLiteral("US#1"), 50.0, usMedian(50.0),
                                                QDateTime::currentDateTimeUtc());
         QCOMPARE(changed.count(), 1);
     }
@@ -111,6 +147,7 @@ private slots:
                             now.addSecs(-OLDER_THAN_A_DAY_S));
         QVERIFY(store.latencyAt(QStringLiteral("US"), QString()).has_value() == false);
         QVERIFY(store.addressLatencies().isEmpty());
+        QVERIFY(store.latencyOfAddress(QStringLiteral("a")).has_value() == false);
         QCOMPARE(store.isEmpty(), false);
 
         store.forgetOld(now);
@@ -122,7 +159,7 @@ private slots:
         RatingStore& store = RatingStore::instance();
         store.setForgetOld(false);
         const QDateTime now = QDateTime::currentDateTimeUtc();
-        store.recordDownload(QStringLiteral("US"), QString(), QString(), 50.0, now.addSecs(-OLDER_THAN_A_DAY_S));
+        store.recordDownload(QStringLiteral("US#1"), 50.0, usMedian(50.0), now.addSecs(-OLDER_THAN_A_DAY_S));
         store.forgetOld(now);
         QCOMPARE(store.downloadAt(QStringLiteral("US"), QString())->value, 50.0);
 
@@ -134,7 +171,7 @@ private slots:
     {
         RatingStore& store = RatingStore::instance();
         const QDateTime now = QDateTime::currentDateTimeUtc();
-        store.recordDownload(QStringLiteral("US"), QString(), QString(), 50.0, now.addSecs(-60 * 60));
+        store.recordDownload(QStringLiteral("US#1"), 50.0, usMedian(50.0), now.addSecs(-HOUR_S));
         store.forgetOld(now);
         QCOMPARE(store.downloadAt(QStringLiteral("US"), QString())->value, 50.0);
     }
@@ -142,7 +179,7 @@ private slots:
     void clear_removesEverythingAndSavesThat()
     {
         RatingStore& store = RatingStore::instance();
-        store.recordDownload(QStringLiteral("US"), QString(), QString(), 50.0, QDateTime::currentDateTimeUtc());
+        store.recordDownload(QStringLiteral("US#1"), 50.0, usMedian(50.0), QDateTime::currentDateTimeUtc());
         store.clear();
         QCOMPARE(store.isEmpty(), true);
         store.reload();

@@ -1,8 +1,13 @@
 #include "measureDialog.h"
 #include "../uiHelpers.h"
 #include "../vpnManager.h"
+#include "../cli/serverListCache.h"
 #include "../cli/statusMonitor.h"
+#include "../rating/downloadStats.h"
+#include "../rating/ratingFormat.h"
 
+#include <QApplication>
+#include <QEventLoop>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
@@ -23,6 +28,10 @@ constexpr int SPINNER_INTERVAL_MS  = 100;
 // The spinner, larger than the text beside it.
 constexpr double SPINNER_FONT_SCALE = 1.8;
 constexpr int PERCENT = 100;
+constexpr qint64 MS_PER_SECOND = 1000;
+// How long to wait for the server list before asking about a country's
+// download test without its server count.
+constexpr int SERVER_LIST_WAIT_MS = 5000;
 
 QString measureTitle(const ServerRater::Kind kind)
 {
@@ -35,9 +44,10 @@ void inform(QWidget* parent, const ServerRater::Kind kind, const QString& text)
     QMessageBox::information(parent, measureTitle(kind), text);
 }
 
-// Asked when the VPN is connected: Continue accepts, Cancel rejects.
-bool confirmWhileConnected(const ServerRater::Kind kind, const QString& place, const QString& connectedTo,
-                           QWidget* parent)
+// A bold heading, the place when there is one, the body, and Cancel and
+// Continue: Continue accepts, Cancel rejects.
+bool confirm(const ServerRater::Kind kind, const QString& heading, const QString& place, const QString& body,
+             QWidget* parent)
 {
     QDialog dialog(parent);
     dialog.setWindowTitle(measureTitle(kind));
@@ -47,6 +57,44 @@ bool confirmWhileConnected(const ServerRater::Kind kind, const QString& place, c
     layout->setSpacing(DIALOG_SPACING);
     layout->setContentsMargins(DIALOG_MARGIN, DIALOG_MARGIN, DIALOG_MARGIN, DIALOG_BOTTOM_MARGIN);
 
+    QLabel* headingLabel = new QLabel(QStringLiteral("<b>%1</b>").arg(heading.toHtmlEscaped()), &dialog);
+    headingLabel->setTextFormat(Qt::RichText);
+    headingLabel->setWordWrap(true);
+    layout->addWidget(headingLabel);
+    if (place.isEmpty() == false)
+    {
+        QLabel* placeLabel = new QLabel(place, &dialog);
+        placeLabel->setObjectName(QStringLiteral("infoKey"));
+        placeLabel->setWordWrap(true);
+        layout->addWidget(placeLabel);
+    }
+    QLabel* bodyLabel = new QLabel(body, &dialog);
+    bodyLabel->setWordWrap(true);
+    layout->addWidget(bodyLabel);
+
+    QHBoxLayout* buttons = new QHBoxLayout();
+    buttons->setSpacing(BUTTON_SPACING);
+    QPushButton* cancelButton = new QPushButton(QCoreApplication::translate("MeasureDialog", "Cancel"), &dialog);
+    cancelButton->setObjectName(QStringLiteral("secondaryButton"));
+    QObject::connect(cancelButton, &QPushButton::clicked, &dialog, &QDialog::reject);
+    QPushButton* continueButton = new QPushButton(QCoreApplication::translate("MeasureDialog", "Continue"), &dialog);
+    continueButton->setObjectName(QStringLiteral("primaryButton"));
+    continueButton->setDefault(true);
+    QObject::connect(continueButton, &QPushButton::clicked, &dialog, &QDialog::accept);
+    const int buttonHeight = continueButton->sizeHint().height();
+    cancelButton->setFixedHeight(buttonHeight);
+    continueButton->setFixedHeight(buttonHeight);
+    buttons->addWidget(cancelButton, 1);
+    buttons->addWidget(continueButton, 1);
+    layout->addLayout(buttons);
+
+    return dialog.exec() == QDialog::Accepted;
+}
+
+// Asked when the VPN is connected, as the measurement changes the connection.
+bool confirmWhileConnected(const ServerRater::Kind kind, const QString& place, const QString& connectedTo,
+                           QWidget* parent)
+{
     QString heading;
     QString body;
     if (kind == ServerRater::Kind::Latency)
@@ -71,31 +119,74 @@ bool confirmWhileConnected(const ServerRater::Kind kind, const QString& place, c
                    "Then it connects you again to %2. Your traffic goes through the VPN the whole time.")
                    .arg(place, connectedTo);
     }
-    QLabel* headingLabel = new QLabel(QStringLiteral("<b>%1</b>").arg(heading.toHtmlEscaped()), &dialog);
-    headingLabel->setTextFormat(Qt::RichText);
-    headingLabel->setWordWrap(true);
-    layout->addWidget(headingLabel);
-    QLabel* bodyLabel = new QLabel(body, &dialog);
-    bodyLabel->setWordWrap(true);
-    layout->addWidget(bodyLabel);
+    return confirm(kind, heading, QString(), body, parent);
+}
 
-    QHBoxLayout* buttons = new QHBoxLayout();
-    buttons->setSpacing(BUTTON_SPACING);
-    QPushButton* cancelButton = new QPushButton(QCoreApplication::translate("MeasureDialog", "Cancel"), &dialog);
-    cancelButton->setObjectName(QStringLiteral("secondaryButton"));
-    QObject::connect(cancelButton, &QPushButton::clicked, &dialog, &QDialog::reject);
-    QPushButton* continueButton = new QPushButton(QCoreApplication::translate("MeasureDialog", "Continue"), &dialog);
-    continueButton->setObjectName(QStringLiteral("primaryButton"));
-    continueButton->setDefault(true);
-    QObject::connect(continueButton, &QPushButton::clicked, &dialog, &QDialog::accept);
-    const int buttonHeight = continueButton->sizeHint().height();
-    cancelButton->setFixedHeight(buttonHeight);
-    continueButton->setFixedHeight(buttonHeight);
-    buttons->addWidget(cancelButton, 1);
-    buttons->addWidget(continueButton, 1);
-    layout->addLayout(buttons);
+// Asked before a country's download test, which goes through each of its
+// `count` servers (-1 when the server list is not in yet) and can take hours.
+// `connectedTo` is empty when the VPN is off.
+bool confirmEveryServer(const QString& place, const int count, const QString& connectedTo, QWidget* parent)
+{
+    const QString heading = count < 0
+        ? QCoreApplication::translate("MeasureDialog", "This test can take hours")
+        : QCoreApplication::translate("MeasureDialog", "This test takes %1")
+              .arg(RatingFormat::roughDuration(static_cast<qint64>(count) * ServerRater::SECONDS_PER_SERVER));
+    QString body;
+    if (count == 1)
+    {
+        body = QCoreApplication::translate(
+            "MeasureDialog",
+            "The app connects to the one online server there, leaving out Secure Core servers, and downloads "
+            "test data from Cloudflare's speed test for a few seconds.");
+    }
+    else if (count > 1)
+    {
+        body = QCoreApplication::translate(
+            "MeasureDialog",
+            "The app connects to each of the %Ln online servers there in turn, leaving out Secure Core "
+            "servers, and downloads test data from Cloudflare's speed test for a few seconds through each.",
+            nullptr, count);
+    }
+    else
+    {
+        body = QCoreApplication::translate(
+            "MeasureDialog",
+            "The app connects to each online server there in turn, leaving out Secure Core servers, and "
+            "downloads test data from Cloudflare's speed test for a few seconds through each.");
+    }
+    body += QStringLiteral("\n\n");
+    body += connectedTo.isEmpty() == true
+        ? QCoreApplication::translate("MeasureDialog", "When it is done, the app disconnects again.")
+        : QCoreApplication::translate("MeasureDialog", "When it is done, the app connects you again to %1. "
+                                                       "Your traffic goes through the VPN the whole time.")
+              .arg(connectedTo);
+    body += QStringLiteral("\n\n")
+          + QCoreApplication::translate("MeasureDialog", "You can cancel at any time. The speeds measured until "
+                                                         "then are kept.");
+    return confirm(ServerRater::Kind::Download, heading, place, body, parent);
+}
 
-    return dialog.exec() == QDialog::Accepted;
+// The servers a country's download test goes through, reading the server list
+// first when it is not in yet; -1 when it cannot be read.
+int everyServerCount(const QString& countryCode)
+{
+    ServerListCache& cache = ServerListCache::instance();
+    if (cache.hasServers() == false)
+    {
+        QEventLoop wait;
+        QObject::connect(&cache, &ServerListCache::loaded, &wait, &QEventLoop::quit);
+        QTimer::singleShot(SERVER_LIST_WAIT_MS, &wait, &QEventLoop::quit);
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        cache.reload();
+        wait.exec();
+        QApplication::restoreOverrideCursor();
+    }
+    if (cache.hasServers() == false)
+    {
+        return -1;
+    }
+    return static_cast<int>(
+        DownloadStats::targets(ServerList::serversAt(cache.servers(), countryCode, QString())).size());
 }
 } // namespace
 
@@ -128,19 +219,35 @@ bool MeasureDialog::run(VpnManager* manager, const ServerRater::Kind kind, const
 
     const QString place = ServerRater::placeName(countryCode, city);
     const VpnState state = manager->currentState();
+    if (state != VpnState::Connected && ServerRater::vpnIsOff(state) == false)
+    {
+        inform(parent, kind, tr("The VPN is connecting or disconnecting. Try again once it has finished."));
+        return false;
+    }
+    QString connectedTo;
     if (state == VpnState::Connected)
     {
-        QString connectedTo = StatusMonitor::parseServerName(manager->connectedServer());
+        connectedTo = StatusMonitor::parseServerName(manager->connectedServer());
         if (connectedTo.isEmpty() == true)
         {
             connectedTo = tr("the same place");
         }
-        if (confirmWhileConnected(kind, place, connectedTo, parent) == false) return false;
     }
-    else if (ServerRater::vpnIsOff(state) == false)
+    const bool everyServer = kind == ServerRater::Kind::Download && countryCode.isEmpty() == false
+        && city.isEmpty() == true;
+    if (everyServer == true)
     {
-        inform(parent, kind, tr("The VPN is connecting or disconnecting. Try again once it has finished."));
-        return false;
+        const int count = everyServerCount(countryCode);
+        if (count == 0)
+        {
+            inform(parent, kind, tr("No servers here are online to measure."));
+            return false;
+        }
+        if (confirmEveryServer(place, count, connectedTo, parent) == false) return false;
+    }
+    else if (state == VpnState::Connected)
+    {
+        if (confirmWhileConnected(kind, place, connectedTo, parent) == false) return false;
     }
 
     MeasureDialog dialog(rater, kind, place, parent);
@@ -166,7 +273,7 @@ bool MeasureDialog::run(VpnManager* manager, const ServerRater::Kind kind, const
 
 MeasureDialog::MeasureDialog(ServerRater* rater, const ServerRater::Kind kind, const QString& place,
                              QWidget* parent)
-    : QDialog(parent), m_rater(rater), m_spinnerTimer(new QTimer(this))
+    : QDialog(parent), m_rater(rater), m_kind(kind), m_spinnerTimer(new QTimer(this))
 {
     setWindowTitle(measureTitle(kind));
     setModal(true);
@@ -236,7 +343,23 @@ MeasureDialog::MeasureDialog(ServerRater* rater, const ServerRater::Kind kind, c
     connect(m_rater, &ServerRater::progress, this, [this](const int done, const int total)
     {
         if (total <= 0) return;
-        m_progress->setText(tr("%1% done").arg(done * PERCENT / total));
+        const int percent = done * PERCENT / total;
+        if (m_kind == ServerRater::Kind::Latency)
+        {
+            m_progress->setText(tr("%1% done").arg(percent));
+        }
+        else
+        {
+            // From the pace so far, once there is one.
+            if (m_sinceStart.isValid() == false)
+            {
+                m_sinceStart.start();
+            }
+            const qint64 left = done > 0
+                ? m_sinceStart.elapsed() / MS_PER_SECOND * (total - done) / done
+                : static_cast<qint64>(total) * ServerRater::SECONDS_PER_SERVER;
+            m_progress->setText(tr("%1% done, %2 left").arg(percent).arg(RatingFormat::roughDuration(left)));
+        }
         m_progress->setVisible(true);
     });
     connect(m_rater, &ServerRater::finished, this, [this](const bool ok, const QString& message)

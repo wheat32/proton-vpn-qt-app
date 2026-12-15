@@ -39,10 +39,10 @@ class TstRelativeTime : public QObject
     Q_OBJECT
 
 private slots:
-    void describe_underFiveSeconds_isJustNow()
+    void describe_underASecond_isJustNow()
     {
-        QCOMPARE(RelativeTime::describe(NOW.addSecs(-4), NOW, US), QStringLiteral("just now"));
         QCOMPARE(RelativeTime::describe(NOW, NOW, US), QStringLiteral("just now"));
+        QCOMPARE(RelativeTime::describe(NOW.addMSecs(-999), NOW, US), QStringLiteral("just now"));
     }
 
     void describe_inTheFuture_isJustNow()
@@ -50,10 +50,20 @@ private slots:
         QCOMPARE(RelativeTime::describe(NOW.addSecs(90), NOW, US), QStringLiteral("just now"));
     }
 
-    void describe_underAMinute_countsSeconds()
+    void describe_underAMinute_roundsDownToASecondStep()
     {
-        QCOMPARE(RelativeTime::describe(NOW.addSecs(-5), NOW, US), QStringLiteral("5 seconds ago"));
-        QCOMPARE(RelativeTime::describe(NOW.addSecs(-59), NOW, US), QStringLiteral("59 seconds ago"));
+        const QList<QPair<int, QString>> cases = {
+            {1, QStringLiteral("1 second ago")},   {4, QStringLiteral("1 second ago")},
+            {5, QStringLiteral("5 seconds ago")},  {9, QStringLiteral("5 seconds ago")},
+            {10, QStringLiteral("10 seconds ago")}, {14, QStringLiteral("10 seconds ago")},
+            {15, QStringLiteral("15 seconds ago")}, {29, QStringLiteral("15 seconds ago")},
+            {30, QStringLiteral("30 seconds ago")}, {44, QStringLiteral("30 seconds ago")},
+            {45, QStringLiteral("45 seconds ago")}, {59, QStringLiteral("45 seconds ago")},
+        };
+        for (const auto& [seconds, expected] : cases)
+        {
+            QCOMPARE(RelativeTime::describe(NOW.addSecs(-seconds), NOW, US), expected);
+        }
     }
 
     void describe_underAnHour_countsMinutes()
@@ -126,7 +136,8 @@ private slots:
         const QScopeGuard uninstall([&translator]() { QCoreApplication::removeTranslator(&translator); });
 
         QCOMPARE(RelativeTime::describe(NOW, NOW, US), QStringLiteral("[just now]"));
-        QCOMPARE(RelativeTime::describe(NOW.addSecs(-30), NOW, US), QStringLiteral("[30 seconds ago]"));
+        QCOMPARE(RelativeTime::describe(NOW.addSecs(-2), NOW, US), QStringLiteral("[1 second ago]"));
+        QCOMPARE(RelativeTime::describe(NOW.addSecs(-37), NOW, US), QStringLiteral("[30 seconds ago]"));
         QCOMPARE(RelativeTime::describe(NOW.addSecs(-60), NOW, US), QStringLiteral("[1 minute ago]"));
         QCOMPARE(RelativeTime::describe(NOW.addSecs(-60 * 60), NOW, US), QStringLiteral("[1 hour ago]"));
         QCOMPARE(RelativeTime::describe(NOW.addSecs(-3 * 60 * 60), NOW, US), QStringLiteral("[3 hours ago]"));
