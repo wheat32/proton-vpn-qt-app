@@ -50,7 +50,7 @@ int main(int argc, char* argv[])
 
     // version.json is the single source of truth for these.
     const AppVersion::Info& versionInfo = AppVersion::embedded();
-    const QString appVersion = orUnknown(versionInfo.appVersion);
+    const QString appVersion = orUnknown(versionInfo.fullVersion());
     const QString cliVersionTestedMin = orUnknown(versionInfo.cliTestedMin);
     const QString cliVersionTestedMax = orUnknown(versionInfo.cliTestedMax);
     QApplication::setApplicationVersion(appVersion);

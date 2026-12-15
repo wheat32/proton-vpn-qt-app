@@ -19,6 +19,9 @@ public:
     // background (see statusCheckSeconds()). It always asks right after a
     // connect or disconnect and when the window is shown.
     enum class StatusCheck { Frequent, Balanced, Relaxed, Off };
+    // How many servers a latency measurement contacts at once (see
+    // rating/probeSettings.h): more is quicker, fewer is steadier.
+    enum class MeasurementSpeed { Fast, Balanced, Thorough };
 
     static AppConfig &instance();
 
@@ -63,6 +66,16 @@ public:
     static StatusCheck statusCheckFromName(const QString& name);
     // Seconds between two background checks; STATUS_CHECK_NEVER for Off.
     static int statusCheckSeconds(StatusCheck value);
+    // Measure the servers' latency at startup, before any auto-connect.
+    bool measureLatencyAtStartup() const;
+    MeasurementSpeed measurementSpeed() const;
+    // Single source of truth for the MeasurementSpeed <-> config-string mapping: the
+    // names saved in app.json, never shown (Settings shows translated labels).
+    static QString measurementSpeedName(MeasurementSpeed value);
+    // The reverse; anything unrecognized is Balanced, the default.
+    static MeasurementSpeed measurementSpeedFromName(const QString& name);
+    // Drop latency and download results older than a day (see RatingStore).
+    bool forgetOldMeasurements() const;
     bool showLocationPicker() const;
     bool showFavoritesDropdown() const;
     // Whether the VPN page shows the Countries list beside it in a wide
@@ -86,6 +99,9 @@ public:
     bool verboseLogging() const;
     // Share of the width (0-1) the Countries list takes in the split view.
     double splitViewCountriesRatio() const;
+    // Width in pixels of the country index beside the Countries list, as the
+    // user dragged it; COUNTRY_INDEX_FIT for as wide as its longest name.
+    int countryIndexWidth() const;
 
     void setAutoConnect(bool value);
     void setAutoConnectServer(const QString& value);
@@ -97,6 +113,9 @@ public:
     void setGlobeAnimation(GlobeAnimation value);
     void setGlobePauseWhenUnfocused(bool value);
     void setStatusCheck(StatusCheck value);
+    void setMeasureLatencyAtStartup(bool value);
+    void setMeasurementSpeed(MeasurementSpeed value);
+    void setForgetOldMeasurements(bool value);
     void setShowLocationPicker(bool value);
     void setShowFavoritesDropdown(bool value);
     void setShowCountriesSidebar(bool value);
@@ -111,12 +130,15 @@ public:
     void setVerboseLogging(bool value);
     // Clamped to [SPLIT_RATIO_MIN, SPLIT_RATIO_MAX].
     void setSplitViewCountriesRatio(double value);
+    // Anything below 0 is COUNTRY_INDEX_FIT.
+    void setCountryIndexWidth(int value);
 
     // The Countries list takes at most a third of the width, which is also
     // where it starts.
     static constexpr double SPLIT_RATIO_MIN     = 0.2;
     static constexpr double SPLIT_RATIO_MAX     = 1.0 / 3.0;
     static constexpr double SPLIT_RATIO_DEFAULT = SPLIT_RATIO_MAX;
+    static constexpr int COUNTRY_INDEX_FIT = 0;
 
     // statusCheckSeconds() for StatusCheck::Off: no background checks.
     static constexpr int STATUS_CHECK_NEVER = 0;
@@ -144,10 +166,14 @@ private:
     bool m_startHidden = false;
     bool m_closeToTray = true;
     double m_splitViewCountriesRatio = SPLIT_RATIO_DEFAULT;
+    int m_countryIndexWidth = COUNTRY_INDEX_FIT;
     Theme m_theme = Theme::System;
     GlobeAnimation m_globeAnimation = GlobeAnimation::Auto;
     bool m_globePauseWhenUnfocused = false;
     StatusCheck m_statusCheck = StatusCheck::Balanced;
+    bool m_measureLatencyAtStartup = false;
+    MeasurementSpeed m_measurementSpeed = MeasurementSpeed::Balanced;
+    bool m_forgetOldMeasurements = true;
     bool m_showLocationPicker = true;
     bool m_showFavoritesDropdown = true;
     bool m_showCountriesSidebar = true;

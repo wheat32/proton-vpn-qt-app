@@ -14,6 +14,7 @@
 #include "cli/statusMonitor.h"
 #include "cli/statusSnapshot.h"
 #include "debug.h"
+#include "rating/serverRater.h"
 #include "uiHelpers.h"
 #include "vpnManager.h"
 
@@ -34,7 +35,8 @@ VpnManager::VpnManager(QObject* parent)
     : QObject(parent),
       m_statusPollSeconds(StatusMonitor::DEFAULT_POLL_SECONDS),
       // A first answer for portForwardingEnabled() before the CLI is asked.
-      m_settings(readSettingsFile())
+      m_settings(readSettingsFile()),
+      m_serverRater(new ServerRater(this))
 {
 }
 

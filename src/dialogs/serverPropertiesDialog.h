@@ -7,10 +7,11 @@ class QTableWidget;
 class VpnManager;
 
 // Everything known about a location: where it is, its features, whether it is
-// a favorite and when it was last connected to, the live connection there,
-// and each of its servers with its load, plan, features, status and
-// addresses. The servers come from the CLI's server list cache, read in the
-// background (see ServerListCache); without it the window shows the rest.
+// a favorite, when it was last connected to and measured, the live connection
+// there, and each of its servers with its load, measured latency and download speed,
+// plan, features, status and addresses. The servers come from the CLI's
+// server list cache, read in the background (see ServerListCache); without it
+// the window shows the rest.
 class ServerPropertiesDialog : public QDialog
 {
     Q_OBJECT
@@ -29,11 +30,15 @@ private:
 
     QLabel* m_featuresValue = nullptr;
     QLabel* m_coordinatesValue = nullptr;
+    QLabel* m_latencyMeasured = nullptr;
+    QLabel* m_downloadMeasured = nullptr;
     QLabel* m_serversSummary = nullptr;
     QTableWidget* m_table = nullptr;
 
     // The server name connected to, when the connection is at this location.
     [[nodiscard]] QString connectedServerHere() const;
+    // When the location's latency and download speed were last measured.
+    void showMeasuredTimes() const;
     // Fills in what the server list holds; `ok` is false when it could not
     // be read.
     void showServers(bool ok);

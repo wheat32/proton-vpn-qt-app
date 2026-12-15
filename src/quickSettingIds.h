@@ -24,6 +24,10 @@ inline const QString CLEAR_FAVORITES          = QStringLiteral("clear-favorites"
 inline const QString LOG_TO_FILE              = QStringLiteral("log-to-file");
 inline const QString VERBOSE_LOGGING          = QStringLiteral("verbose-logging");
 inline const QString STATUS_CHECK             = QStringLiteral("status-check");
+inline const QString MEASURE_LATENCY_AT_STARTUP = QStringLiteral("measure-latency-at-startup");
+inline const QString MEASUREMENT_SPEED        = QStringLiteral("measurement-speed");
+inline const QString FORGET_OLD_MEASUREMENTS  = QStringLiteral("forget-old-measurements");
+inline const QString CLEAR_MEASUREMENTS       = QStringLiteral("clear-measurements");
 
 // Appearance tab
 inline const QString THEME                    = QStringLiteral("theme");

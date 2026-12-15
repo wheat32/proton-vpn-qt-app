@@ -237,6 +237,8 @@ public:
 signals:
     void connectRequested(const QString& country, const QString& city);
     void disconnectRequested();
+    // Reconnect was chosen from the power button's right-click menu.
+    void reconnectRequested();
     void signOutRequested();
     void changeCountryRequested();
 

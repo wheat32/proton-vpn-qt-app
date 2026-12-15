@@ -7,7 +7,7 @@
 #include <QStyleHints>
 // ReSharper disable once CppUnusedIncludeDirective
 #include <QJsonDocument>
-#include <QJsonObject>
+#include <QJsonArray>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -16,7 +16,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QUrl>
-#include <QVersionNumber>
+#include <optional>
 #include <utility>
 #include "appConfig.h"
 #include "appVersion.h"
@@ -27,6 +27,8 @@
 #include "dialogs/whatsNewDialog.h"
 #include "geoUtils.h"
 #include "mainWindow.h"
+#include "releaseFeed.h"
+#include "rating/serverRater.h"
 #include "themeManager.h"
 #include "pages/accountPage.h"
 #include "pages/cliNotRespondingPage.h"
@@ -85,8 +87,11 @@ constexpr int TRAY_ICON_SIZE           = 22;
 // Update check
 constexpr int UPDATE_CHECK_DELAY_MS   = 3000;
 constexpr int UPDATE_CHECK_TIMEOUT_MS = 10000;
-constexpr const char* UPDATE_VERSION_URL =
-    "https://raw.githubusercontent.com/wheat32/proton-vpn-qt-app/main/src/version.json";
+// The published releases, pre-releases included (see releaseFeed.h for which
+// count). One page of 50: the default 30 could hide the newest normal
+// release behind a long run of pre-releases.
+constexpr const char* RELEASES_API_URL =
+    "https://api.github.com/repos/wheat32/proton-vpn-qt-app/releases?per_page=50";
 
 // Startup
 constexpr int WHATS_NEW_DELAY_MS = 400;
@@ -258,6 +263,7 @@ MainWindow::MainWindow(QWidget* parent)
                 m_manager->connectVpn(country, city);
             });
     connect(m_vpnPage, &VpnPage::disconnectRequested, m_manager, &VpnManager::disconnectVpn);
+    connect(m_vpnPage, &VpnPage::reconnectRequested, m_manager, &VpnManager::reconnectVpn);
     connect(m_vpnPage, &VpnPage::signOutRequested, this, [this]()
     {
         m_manager->signOut();
@@ -312,6 +318,8 @@ MainWindow::MainWindow(QWidget* parent)
             m_vpnPage, &VpnPage::setFavoritesDropdownVisible);
     connect(m_settingsPage, &SettingsPage::favoritesEnabledChanged,
             m_vpnPage, &VpnPage::setFavoritesEnabled);
+    connect(m_settingsPage, &SettingsPage::favoritesEnabledChanged,
+            m_countriesPage, &CountriesPage::updateFavorites);
     connect(m_settingsPage, &SettingsPage::favoritesCleared,
             m_vpnPage, &VpnPage::refreshFavoritesPicker);
 
@@ -417,6 +425,7 @@ MainWindow::MainWindow(QWidget* parent)
             {
                 m_startupAutoConnectPending = true;
             }
+            m_startupMeasurePending = AppConfig::instance().measureLatencyAtStartup();
         }
         else
         {
@@ -465,6 +474,7 @@ MainWindow::MainWindow(QWidget* parent)
         // A startup auto-connect still waiting for its first Disconnected state
         // must not fire on the one signOut() announces next, while signed out.
         m_startupAutoConnectPending = false;
+        m_startupMeasurePending = false;
         setSignedIn(false);
         m_loginPage->reset();
         if (m_sessionExpiredNotice == true)
@@ -486,19 +496,40 @@ MainWindow::MainWindow(QWidget* parent)
                 m_lastReportedInfo  = info;
 #endif
 
-                // Startup auto-connect, decided by the first state the app
-                // learns: connect now if that is Disconnected; otherwise (the
-                // VPN was already up when the app started, or the user got
-                // there first) there is nothing to do. Either way the flag is
-                // spent here - left set, it would fire on the next disconnect,
-                // including one the user asked for.
-                if (m_startupAutoConnectPending == true && state != VpnState::Unknown)
+                // Startup latency measurement and auto-connect, decided by the
+                // first state the app learns: go ahead if that is Disconnected;
+                // otherwise (the VPN was already up when the app started, or
+                // the user got there first) there is nothing to do. Either way
+                // the flags are spent here - left set, they would fire on the
+                // next disconnect, including one the user asked for.
+                if ((m_startupAutoConnectPending == true || m_startupMeasurePending == true)
+                    && state != VpnState::Unknown)
                 {
-                    m_startupAutoConnectPending = false;
+                    const bool autoConnect = std::exchange(m_startupAutoConnectPending, false);
+                    const bool measure = std::exchange(m_startupMeasurePending, false);
                     if (state != VpnState::Disconnected) return;
-                    const AppConfig::ServerLocation location =
-                        AppConfig::autoConnectServerLocation(AppConfig::instance().autoConnectServer());
-                    m_manager->startupAutoConnect(location.countryCode, location.city);
+                    const auto startAutoConnect = [this]()
+                    {
+                        const AppConfig::ServerLocation location =
+                            AppConfig::autoConnectServerLocation(AppConfig::instance().autoConnectServer());
+                        m_manager->startupAutoConnect(location.countryCode, location.city);
+                    };
+                    if (measure == false)
+                    {
+                        startAutoConnect();
+                        return;
+                    }
+                    // The latency first: through the VPN it would be wrong. A
+                    // connect asked for meanwhile stops it, and stands.
+                    ServerRater* rater = m_manager->serverRater();
+                    connect(rater, &ServerRater::finished, this, [this, autoConnect, startAutoConnect]()
+                    {
+                        if (autoConnect == true && ServerRater::vpnIsOff(m_manager->currentState()) == true)
+                        {
+                            startAutoConnect();
+                        }
+                    }, Qt::SingleShotConnection);
+                    rater->measure(ServerRater::Kind::Latency, QString(), QString());
                 }
             });
 
@@ -793,7 +824,10 @@ void MainWindow::checkForUpdates()
     if (AppConfig::instance().checkForUpdates() == false) return;
 
     DBG_APP(QStringLiteral("Checking for updates..."));
-    QNetworkRequest request(QUrl(QString::fromLatin1(UPDATE_VERSION_URL)));
+    QNetworkRequest request(QUrl(QString::fromLatin1(RELEASES_API_URL)));
+    request.setRawHeader("Accept", "application/vnd.github+json");
+    // GitHub's API turns away requests without a User-Agent.
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("ProtonVPN-Qt-update-check"));
     request.setTransferTimeout(UPDATE_CHECK_TIMEOUT_MS);
 
     QNetworkReply* reply = m_networkManager->get(request);
@@ -807,21 +841,25 @@ void MainWindow::checkForUpdates()
             return;
         }
 
-        const QJsonObject remoteObj = QJsonDocument::fromJson(reply->readAll()).object();
-        const QString remoteVersion = remoteObj.value(QStringLiteral("app_version")).toString();
-        if (remoteVersion.isEmpty()) return;
+        const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
+        if (document.isArray() == false)
+        {
+            DBG_APP(QStringLiteral("Update check failed: the answer is not a list of releases."));
+            return;
+        }
 
-        const QString localVersion = AppVersion::embedded().appVersion;
+        const QString localVersion = AppVersion::embedded().fullVersion();
         if (localVersion.isEmpty()) return;
 
-        const QVersionNumber remote = QVersionNumber::fromString(remoteVersion);
-        const QVersionNumber local  = QVersionNumber::fromString(localVersion);
-
-        if (remote > local)
+        // No fallback page: the dialog opens the releases list for a release without one.
+        const std::optional<ReleaseFeed::NewRelease> newer =
+            ReleaseFeed::findNewerRelease(localVersion, document.array(), QString());
+        if (newer.has_value() == true)
         {
             DBG_APP(QStringLiteral("Update available: v") + localVersion
-                    + QStringLiteral(" → v") + remoteVersion);
-            UpdateAvailableDialog* dlg = new UpdateAvailableDialog(localVersion, remoteVersion, this);
+                    + QStringLiteral(" → v") + newer->version
+                    + (newer->isPrerelease == true ? QStringLiteral(" (pre-release)") : QString()));
+            UpdateAvailableDialog* dlg = new UpdateAvailableDialog(localVersion, *newer, this);
             dlg->setModal(true);
             dlg->show();
         }
@@ -1109,6 +1147,12 @@ void MainWindow::updateTrayTooltipAndAction(const VpnState state) const
 // repeats of a state that was already announced.
 void MainWindow::notifyStateTransition(const VpnState state)
 {
+    // The connects and disconnects of a measurement, which shows its own progress.
+    if (m_manager->serverRater()->controlsConnection() == true)
+    {
+        m_lastNotifiedState = state;
+        return;
+    }
     if (state != m_lastNotifiedState)
     {
         switch (state)
@@ -1151,7 +1195,8 @@ void MainWindow::maybeShowWhatsNew()
 
     m_whatsNewShown = true;
 
-    const QString currentVersion = AppVersion::embedded().appVersion;
+    // The full version, so each pre-release and then its release show it too.
+    const QString currentVersion = AppVersion::embedded().fullVersion();
 
     if (currentVersion.isEmpty())
     {

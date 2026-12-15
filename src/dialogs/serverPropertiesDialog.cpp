@@ -6,8 +6,14 @@
 #include "../vpnManager.h"
 #include "../cli/serverListCache.h"
 #include "../cli/statusMonitor.h"
+#include "../dialogs/measureDialog.h"
+#include "../rating/latencyStats.h"
+#include "../rating/ratingFormat.h"
+#include "../rating/ratingStore.h"
+#include "../rating/relativeTime.h"
 #include "../widgets/sortArrowHeader.h"
 
+#include <QDateTime>
 #include <QDialogButtonBox>
 #include <QFontMetrics>
 #include <QFrame>
@@ -17,16 +23,20 @@
 #include <QLocale>
 #include <QPointer>
 #include <QPushButton>
+#include <QScreen>
 #include <QTableWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <optional>
 
 namespace
 {
 constexpr int DIALOG_WIDTH        = 900;
-constexpr int DIALOG_HEIGHT       = 640;
+// Room for the info card and several rows of servers; never taller than the screen.
+constexpr int DIALOG_HEIGHT       = 760;
 constexpr int DIALOG_MIN_WIDTH    = 560;
 constexpr int DIALOG_MARGIN       = 20;
 constexpr int DIALOG_SPACING      = 10;
@@ -49,6 +59,10 @@ constexpr int HEADER_TEXT_ROOM = 38;
 // bottom border, and 6 px more each side. Set here, as each Qt style sizes a
 // header its own way.
 constexpr int HEADER_TEXT_V_ROOM = 25;
+// Between the servers summary and the Measure buttons beside it.
+constexpr int MEASURE_BUTTON_SPACING = 8;
+// How often "measured ... ago" is brought up to date.
+constexpr int AGE_REFRESH_MS = 1000;
 
 // The table's columns, in order.
 enum Column : int
@@ -56,6 +70,8 @@ enum Column : int
     NameColumn,
     CityColumn,
     LoadColumn,
+    LatencyColumn,
+    DownloadColumn,
     PlanColumn,
     FeaturesColumn,
     StatusColumn,
@@ -98,6 +114,88 @@ QLabel* addInfoRow(QWidget* card, QVBoxLayout* cardLayout, const QString& name, 
     rowLayout->addWidget(valueLabel);
     cardLayout->addWidget(row);
     return valueLabel;
+}
+
+// A latency or download speed cell. Sorts by the number in Qt::UserRole, a
+// cell without one after any with one; on hover, says when it was measured.
+class MeasuredItem : public QTableWidgetItem
+{
+public:
+    // Nothing measured.
+    MeasuredItem()
+        : QTableWidgetItem(RatingFormat::none())
+    {
+        setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+    }
+
+    MeasuredItem(const QString& text, const double value, const QDateTime& measuredAt)
+        : QTableWidgetItem(text), m_measuredAt(measuredAt)
+    {
+        setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+        setData(Qt::UserRole, value);
+    }
+
+    // The tooltip is worked out on hover, so "5 minutes ago" is never stale.
+    QVariant data(const int role) const override
+    {
+        const QVariant base = QTableWidgetItem::data(role);
+        if (role != Qt::ToolTipRole || m_measuredAt.isValid() == false)
+        {
+            return base;
+        }
+        const QString measured = QCoreApplication::translate("ServerPropertiesDialog", "Measured %1 (%2)")
+                                     .arg(RelativeTime::describe(m_measuredAt, QDateTime::currentDateTimeUtc()),
+                                          RelativeTime::exact(m_measuredAt));
+        // After the connected server's note, when there is one.
+        const QString other = base.toString();
+        return other.isEmpty() == true ? measured : other + QLatin1Char('\n') + measured;
+    }
+
+    bool operator<(const QTableWidgetItem& other) const override
+    {
+        const QVariant mine = data(Qt::UserRole);
+        const QVariant theirs = other.data(Qt::UserRole);
+        if (mine.isValid() != theirs.isValid())
+        {
+            return mine.isValid();
+        }
+        return mine.isValid() == true && mine.toDouble() < theirs.toDouble();
+    }
+
+private:
+    QDateTime m_measuredAt;
+};
+
+// A server's latency: the median of its entry addresses', measured when the
+// newest of them was.
+QTableWidgetItem* latencyItem(const ServerList::Server& server, const QHash<QString, int>& latencies)
+{
+    const std::optional<int> ms = LatencyStats::serverLatency(server, latencies);
+    if (ms.has_value() == false)
+    {
+        return new MeasuredItem();
+    }
+    QDateTime newest;
+    for (const QString& address : server.entryIps)
+    {
+        const std::optional<RatingStore::Reading> reading = RatingStore::instance().latencyOfAddress(address);
+        if (reading.has_value() == true && (newest.isValid() == false || reading->measuredAt > newest))
+        {
+            newest = reading->measuredAt;
+        }
+    }
+    return new MeasuredItem(RatingFormat::latency(*ms), *ms, newest);
+}
+
+// The download speed a test through this server got.
+QTableWidgetItem* downloadItem(const QString& server)
+{
+    const std::optional<RatingStore::Reading> reading = RatingStore::instance().downloadOfServer(server);
+    if (reading.has_value() == false)
+    {
+        return new MeasuredItem();
+    }
+    return new MeasuredItem(RatingFormat::download(reading->value), reading->value, reading->measuredAt);
 }
 
 // "40.79° N, 74.06° W"
@@ -158,7 +256,7 @@ ServerPropertiesDialog::ServerPropertiesDialog(VpnManager* manager, const QStrin
     setWindowTitle(tr("%1 Properties").arg(place));
     setModal(true);
     setMinimumWidth(DIALOG_MIN_WIDTH);
-    resize(DIALOG_WIDTH, DIALOG_HEIGHT);
+    resize(DIALOG_WIDTH, std::min(DIALOG_HEIGHT, screen()->availableGeometry().height()));
 
     QVBoxLayout* layout = new QVBoxLayout(this);
     layout->setContentsMargins(DIALOG_MARGIN, DIALOG_MARGIN, DIALOG_MARGIN, DIALOG_MARGIN);
@@ -225,20 +323,54 @@ ServerPropertiesDialog::ServerPropertiesDialog(VpnManager* manager, const QStrin
     addInfoRow(card, cardLayout, tr("Connection"), connectedServer.isEmpty() == true
                                                        ? tr("Not connected here")
                                                        : tr("Connected to %1").arg(connectedServer));
+    m_latencyMeasured = addInfoRow(card, cardLayout, tr("Latency Measured"), QString());
+    m_downloadMeasured = addInfoRow(card, cardLayout, tr("Download Speed Measured"), QString());
+    showMeasuredTimes();
+    QTimer* ageTimer = new QTimer(this);
+    connect(ageTimer, &QTimer::timeout, this, &ServerPropertiesDialog::showMeasuredTimes);
+    ageTimer->start(AGE_REFRESH_MS);
 
     //  Servers
     addSectionHeader(this, layout, tr("Servers"));
+    QHBoxLayout* summaryRow = new QHBoxLayout();
+    summaryRow->setSpacing(MEASURE_BUTTON_SPACING);
     m_serversSummary = new QLabel(tr("Loading the server list…"), this);
     m_serversSummary->setObjectName(QStringLiteral("infoKey"));
     m_serversSummary->setWordWrap(true);
-    layout->addWidget(m_serversSummary);
+    summaryRow->addWidget(m_serversSummary, 1);
+    // Their results go in the table's Latency and Download columns.
+    QPushButton* latencyButton = new QPushButton(tr("Measure Latency"), this);
+    QPushButton* downloadButton = new QPushButton(tr("Measure Download Speed"), this);
+    for (QPushButton* button : {latencyButton, downloadButton})
+    {
+        button->setObjectName(QStringLiteral("secondaryButton"));
+        button->setCursor(Qt::PointingHandCursor);
+        button->setAutoDefault(false);
+        summaryRow->addWidget(button, 0, Qt::AlignVCenter);
+    }
+    layout->addLayout(summaryRow);
+    connect(latencyButton, &QPushButton::clicked, this, [this]()
+    {
+        MeasureDialog::run(m_manager, ServerRater::Kind::Latency, m_countryCode, m_city, this);
+    });
+    connect(downloadButton, &QPushButton::clicked, this, [this]()
+    {
+        MeasureDialog::run(m_manager, ServerRater::Kind::Download, m_countryCode, m_city, this);
+    });
+    // It connects to the location, which the CLI turns down on the free plan.
+    if (m_manager->accountType() == AccountType::Free)
+    {
+        downloadButton->setEnabled(false);
+        downloadButton->setToolTip(tr("Choosing where to connect needs a paid plan."));
+    }
 
     m_table = new QTableWidget(0, COLUMN_COUNT, this);
     m_table->setObjectName(QStringLiteral("serverTable"));
     m_table->setHorizontalHeader(new SortArrowHeader(m_table));
     m_table->horizontalHeader()->setFixedHeight(QFontMetrics(headerFont(m_table)).height() + HEADER_TEXT_V_ROOM);
-    m_table->setHorizontalHeaderLabels({tr("Server"), tr("City"), tr("Load %"), tr("Plan"), tr("Features"),
-                                        tr("Status"), tr("Entry IP"), tr("Exit IP"), tr("Domain")});
+    m_table->setHorizontalHeaderLabels({tr("Server"), tr("City"), tr("Load %"), tr("Latency"), tr("Download"),
+                                        tr("Plan"), tr("Features"), tr("Status"), tr("Entry IP"), tr("Exit IP"),
+                                        tr("Domain")});
     m_table->verticalHeader()->setVisible(false);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -251,6 +383,15 @@ ServerPropertiesDialog::ServerPropertiesDialog(VpnManager* manager, const QStrin
     m_table->setColumnHidden(CityColumn, m_city.isEmpty() == false);
     m_table->setVisible(false);
     layout->addWidget(m_table, 1);
+    // New results fill in the Latency and Download columns.
+    connect(&RatingStore::instance(), &RatingStore::changed, this, [this]()
+    {
+        showMeasuredTimes();
+        if (ServerListCache::instance().hasServers() == true)
+        {
+            showServers(true);
+        }
+    });
 
     QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -338,6 +479,25 @@ QString ServerPropertiesDialog::connectedServerHere() const
     return here == true ? StatusMonitor::parseServerName(status) : QString();
 }
 
+void ServerPropertiesDialog::showMeasuredTimes() const
+{
+    const RatingStore& store = RatingStore::instance();
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    const auto show = [&now](QLabel* label, const std::optional<RatingStore::Reading>& reading)
+    {
+        if (reading.has_value() == false)
+        {
+            label->setText(tr("Not measured"));
+            label->setToolTip(QString());
+            return;
+        }
+        label->setText(RelativeTime::describe(reading->measuredAt, now));
+        label->setToolTip(RelativeTime::exact(reading->measuredAt));
+    };
+    show(m_latencyMeasured, store.latencyAt(m_countryCode, m_city));
+    show(m_downloadMeasured, store.downloadAt(m_countryCode, m_city));
+}
+
 void ServerPropertiesDialog::showServers(const bool ok)
 {
     const ServerListCache& cache = ServerListCache::instance();
@@ -403,6 +563,7 @@ void ServerPropertiesDialog::showServers(const bool ok)
 
     // Rebuilt in full: a reload replaces every row.
     const QString connected = connectedServerHere();
+    const QHash<QString, int> latencies = RatingStore::instance().addressLatencies();
     m_table->setSortingEnabled(false);
     m_table->setRowCount(static_cast<int>(servers.size()));
     for (int row = 0; row < servers.size(); ++row)
@@ -415,6 +576,8 @@ void ServerPropertiesDialog::showServers(const bool ok)
             makeItem(server.name),
             makeItem(server.city),
             load,
+            latencyItem(server, latencies),
+            downloadItem(server.name),
             makeItem(ServerList::tierName(server.tier)),
             makeItem(ServerList::featureNames(server.features).join(QStringLiteral(", "))),
             makeItem(server.online == true ? tr("Online") : tr("Offline")),

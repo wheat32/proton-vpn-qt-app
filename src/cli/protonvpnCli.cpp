@@ -568,6 +568,11 @@ void VpnManager::connectVpn(const QString& country, const QString& city)
     beginConnect({.country = country, .city = city, .server = QString()});
 }
 
+void VpnManager::connectTo(const ConnectRequest& request)
+{
+    beginConnect(request);
+}
+
 void VpnManager::beginConnect(const ConnectRequest& request)
 {
     // Calls off whatever an earlier request still has waiting (a startup
@@ -810,29 +815,68 @@ void VpnManager::disconnectVpnSync()
     process.waitForFinished(DISCONNECT_SYNC_TIMEOUT_MS); // up to 10 s
 }
 
-void VpnManager::applyConfigValueAndReconnect(const QString& key, const QString& value)
+ConnectRequest VpnManager::currentLocationRequest() const
 {
+    // The CLI turns down a server, country or city on the free plan. The
+    // account's own plan, not a Debug page preview: the CLI checks that one.
+    if (m_accountType == AccountType::Free)
+    {
+        return {};
+    }
+
     // Back to the same place. That is what the app last asked for when it
     // describes this connection; when it does not - the connection was
     // already up when the app started, was made with the CLI, or went to the
     // fastest server anywhere - it is the same server, by name. Reconnecting
     // by country instead would land on whatever is fastest there now, and
     // could drop a P2P, Secure Core, or Tor server the CLI was asked for.
-    QString country = m_lastConnectCountry;
-    QString city    = m_lastConnectCity;
-    QString server  = m_lastConnectServer;
+    ConnectRequest request{.country = m_lastConnectCountry, .city = m_lastConnectCity, .server = m_lastConnectServer};
     const QString connectedName    = StatusMonitor::parseServerName(m_connectedServer);
     const QString connectedCountry = StatusMonitor::parseCountryFromServer(m_connectedServer);
     const bool requestDescribesConnection = connectedName.isEmpty() == true
-        || (server.isEmpty() == false && server.compare(connectedName, Qt::CaseInsensitive) == 0)
-        || (server.isEmpty() == true && country.isEmpty() == false
-            && country.compare(connectedCountry, Qt::CaseInsensitive) == 0);
+        || (request.server.isEmpty() == false && request.server.compare(connectedName, Qt::CaseInsensitive) == 0)
+        || (request.server.isEmpty() == true && request.country.isEmpty() == false
+            && request.country.compare(connectedCountry, Qt::CaseInsensitive) == 0);
     if (requestDescribesConnection == false)
     {
-        server  = connectedName;
-        country = connectedCountry; // for the UI while connecting; the name decides
-        city.clear();
+        // Country and city are for the UI (the dropdown keeps the city); the name decides.
+        request.server  = connectedName;
+        request.country = connectedCountry;
+        request.city    = StatusMonitor::parseCityFromServer(m_connectedServer);
     }
+    return request;
+}
+
+void VpnManager::reconnectVpn()
+{
+    // Worked out first: the connected server is forgotten once Connecting is announced.
+    const ConnectRequest request = currentLocationRequest();
+    DBG_CLI(QStringLiteral("Reconnecting VPN: disconnecting first."));
+
+    // The disconnect is not announced: the connect below waits for it and
+    // announces Connecting at once, so no Disconnecting notification shows.
+    m_connectQueue.supersede();
+    m_connectQueue.dropHeld();
+    m_connectQueue.commandStarted();
+    runCommand({QStringLiteral("disconnect")}, [this](const int exitCode, const QString& out, const QString& err)
+    {
+        m_connectQueue.commandFinished();
+        if (CliDisconnect::succeeded(exitCode, out) == false)
+        {
+            // The connect still goes ahead; the CLI switches servers on its own.
+            const QString error = err.isEmpty() ? out : err;
+            DBG_CLI(QStringLiteral("Disconnect before reconnecting failed (exit=") + QString::number(exitCode) +
+                    QStringLiteral("): ") + error);
+        }
+        // The held connect; a plain disconnect or sign-out meanwhile dropped it and reports itself.
+        startHeldConnect();
+    });
+    beginConnect(request);
+}
+
+void VpnManager::applyConfigValueAndReconnect(const QString& key, const QString& value)
+{
+    const ConnectRequest request = currentLocationRequest();
 
     const int ticket = m_connectQueue.supersede();
     m_connectQueue.dropHeld();
@@ -840,7 +884,7 @@ void VpnManager::applyConfigValueAndReconnect(const QString& key, const QString&
 
     m_connectQueue.commandStarted();
     runCommand({QStringLiteral("disconnect")},
-               [this, key, value, country, city, server, ticket](int exitCode, const QString& out, const QString& err)
+               [this, key, value, request, ticket](int exitCode, const QString& out, const QString& err)
     {
         // Replaced by a sign-out or a plain disconnect, which report for
         // themselves. A connect that is being held is different: the setting
@@ -875,7 +919,7 @@ void VpnManager::applyConfigValueAndReconnect(const QString& key, const QString&
 
         // Still one command at a time: the queue stays busy through the
         // setting change, so a connect asked for now waits for it too.
-        runCommand(args, [this, country, city, server, ticket](int, const QString& out2, const QString& err2)
+        runCommand(args, [this, request, ticket](int, const QString& out2, const QString& err2)
         {
             m_connectQueue.commandFinished();
             emit configApplied((out2 + QLatin1Char('\n') + err2).trimmed());
@@ -885,7 +929,7 @@ void VpnManager::applyConfigValueAndReconnect(const QString& key, const QString&
             // previous connection.
             if (startHeldConnect() == true) return;
             if (m_connectQueue.isCurrent(ticket) == false) return;
-            beginConnect({.country = country, .city = city, .server = server});
+            beginConnect(request);
         });
     });
 }

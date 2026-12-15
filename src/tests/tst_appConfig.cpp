@@ -9,6 +9,11 @@
 // We use QStandardPaths::setTestModeEnabled(true) to redirect file I/O to a
 // throwaway location so we never touch the real ~/.config/ProtonVPN-Qt/.
 
+namespace
+{
+constexpr int DRAGGED_INDEX_WIDTH = 240;
+} // namespace
+
 class TstAppConfig : public QObject
 {
     Q_OBJECT
@@ -185,6 +190,40 @@ private slots:
         QCOMPARE(AppConfig::statusCheckSeconds(AppConfig::StatusCheck::Off), AppConfig::STATUS_CHECK_NEVER);
     }
 
+    //  Server measurements
+    void defaults_measurementSettings()
+    {
+        QCOMPARE(AppConfig::instance().measureLatencyAtStartup(), false);
+        QVERIFY(AppConfig::instance().measurementSpeed() == AppConfig::MeasurementSpeed::Balanced);
+        QCOMPARE(AppConfig::instance().forgetOldMeasurements(), true);
+    }
+
+    void setMeasurementSettings_storeValues()
+    {
+        AppConfig& config = AppConfig::instance();
+        config.setMeasureLatencyAtStartup(true);
+        config.setMeasurementSpeed(AppConfig::MeasurementSpeed::Thorough);
+        config.setForgetOldMeasurements(false);
+        QCOMPARE(config.measureLatencyAtStartup(), true);
+        QVERIFY(config.measurementSpeed() == AppConfig::MeasurementSpeed::Thorough);
+        QCOMPARE(config.forgetOldMeasurements(), false);
+        config.setMeasureLatencyAtStartup(false);
+        config.setMeasurementSpeed(AppConfig::MeasurementSpeed::Balanced);
+        config.setForgetOldMeasurements(true);
+    }
+
+    void measurementSpeedFromName_roundTripsAndDefaultsToBalanced()
+    {
+        for (const AppConfig::MeasurementSpeed value : {AppConfig::MeasurementSpeed::Fast,
+                                                        AppConfig::MeasurementSpeed::Balanced,
+                                                        AppConfig::MeasurementSpeed::Thorough})
+        {
+            QVERIFY(AppConfig::measurementSpeedFromName(AppConfig::measurementSpeedName(value)) == value);
+        }
+        QVERIFY(AppConfig::measurementSpeedFromName(QStringLiteral("ludicrous")) == AppConfig::MeasurementSpeed::Balanced);
+        QVERIFY(AppConfig::measurementSpeedFromName(QString()) == AppConfig::MeasurementSpeed::Balanced);
+    }
+
     void globeAnimationName_eachValue_isDistinct()
     {
         QCOMPARE(AppConfig::globeAnimationName(AppConfig::GlobeAnimation::Auto), QStringLiteral("auto"));
@@ -231,6 +270,19 @@ private slots:
     {
         QVERIFY(qFuzzyCompare(AppConfig::SPLIT_RATIO_MAX * 3.0, 1.0));
         QVERIFY(AppConfig::SPLIT_RATIO_DEFAULT <= AppConfig::SPLIT_RATIO_MAX);
+    }
+
+    void defaults_countryIndexWidthFits()
+    {
+        QCOMPARE(AppConfig::instance().countryIndexWidth(), AppConfig::COUNTRY_INDEX_FIT);
+    }
+
+    void setCountryIndexWidth_storesValueAndNegativeFits()
+    {
+        AppConfig::instance().setCountryIndexWidth(DRAGGED_INDEX_WIDTH);
+        QCOMPARE(AppConfig::instance().countryIndexWidth(), DRAGGED_INDEX_WIDTH);
+        AppConfig::instance().setCountryIndexWidth(-DRAGGED_INDEX_WIDTH);
+        QCOMPARE(AppConfig::instance().countryIndexWidth(), AppConfig::COUNTRY_INDEX_FIT);
     }
 
     //  Main page: countries and quick settings

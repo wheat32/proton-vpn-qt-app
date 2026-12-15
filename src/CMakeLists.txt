@@ -41,6 +41,10 @@ set(SOURCES
         favoritesManager.cpp
         geoUtils.h
         geoUtils.cpp
+        releaseVersion.h
+        releaseVersion.cpp
+        releaseFeed.h
+        releaseFeed.cpp
         globe/globeMath.h
         globe/globeRenderer.h
         globe/globeRenderer.cpp
@@ -78,6 +82,22 @@ set(SOURCES
         cli/signin/signinFlows.cpp
         cli/flatpakUtils.h
         cli/platformUtils.h
+        rating/downloadProbe.h
+        rating/downloadProbe.cpp
+        rating/downloadStats.h
+        rating/latencyProber.h
+        rating/latencyProber.cpp
+        rating/latencyStats.h
+        rating/locationSort.h
+        rating/probeSettings.h
+        rating/ratingFormat.h
+        rating/ratingStore.h
+        rating/ratingStore.cpp
+        rating/relativeTime.h
+        rating/relativeTime.cpp
+        rating/serverRater.h
+        rating/serverRater.cpp
+        rating/throughputMeter.h
         mainWindow.h
         mainWindow.cpp
         quickSettingIds.h
@@ -93,6 +113,12 @@ set(SOURCES
         widgets/globeAnimationCombo.h
         widgets/globeAnimationCombo.cpp
         widgets/gripSplitter.h
+        widgets/locationList.h
+        widgets/locationList.cpp
+        widgets/locationPainting.h
+        widgets/locationPainting.cpp
+        widgets/countryIndex.h
+        widgets/countryIndex.cpp
         widgets/hintBubble.h
         widgets/hintBubble.cpp
         widgets/pickerBase.h
@@ -126,6 +152,7 @@ set(SOURCES
         pages/vpnPage.cpp
         pages/countriesPage.h
         pages/countriesPage.cpp
+        pages/locationCatalog.h
         pages/accountPage.h
         pages/accountPage.cpp
         pages/settingsPage.h
@@ -144,6 +171,8 @@ set(SOURCES
         dialogs/reconnectDialog.cpp
         dialogs/serverPropertiesDialog.h
         dialogs/serverPropertiesDialog.cpp
+        dialogs/measureDialog.h
+        dialogs/measureDialog.cpp
         dialogs/startupServerDialog.h
         dialogs/startupServerDialog.cpp
         dialogs/updateAvailableDialog.h
@@ -204,7 +233,18 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../proton-vpn-sign.svg
 # git (e.g. a source archive), it falls back to the build date.
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/version.json VERSION_JSON)
 string(JSON APP_VERSION GET "${VERSION_JSON}" app_version)
+string(JSON APP_PRERELEASE_VERSION ERROR_VARIABLE PRERELEASE_ERROR GET "${VERSION_JSON}" prerelease_version)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS version.json)
+
+# The same rule as AppVersion::Info::fullVersion() and the release workflow:
+# an empty or missing prerelease_version is a normal release.
+if(PRERELEASE_ERROR OR "${APP_PRERELEASE_VERSION}" STREQUAL "")
+    set(APP_FULL_VERSION "${APP_VERSION}")
+    set(APP_RELEASE_TYPE "stable")
+else()
+    set(APP_FULL_VERSION "${APP_VERSION}-${APP_PRERELEASE_VERSION}")
+    set(APP_RELEASE_TYPE "development")
+endif()
 
 find_package(Git QUIET)
 if(GIT_FOUND)

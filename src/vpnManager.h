@@ -10,6 +10,7 @@
 
 class StatusMonitor; // cli/statusMonitor.h - forward-declared to keep this
                      // header lightweight; full type used only in vpnManager.cpp.
+class ServerRater;   // rating/serverRater.h
 
 enum class AccountType
 {
@@ -50,6 +51,14 @@ public:
     void startupAutoConnect(const QString& country = QString(), const QString& city = QString());
     void disconnectVpn();
     static void disconnectVpnSync(); // blocking disconnect - safe to call just before app exit
+    // Disconnects and connects again to the same place (see
+    // currentLocationRequest()). Only Connecting is announced on the way.
+    void reconnectVpn();
+    // Connects to a server by name, or a country and city, as connectVpn() does.
+    void connectTo(const ConnectRequest& request);
+    // The connect back to where the VPN is connected now; on the free plan,
+    // the fastest free server (see the .cpp).
+    [[nodiscard]] ConnectRequest currentLocationRequest() const;
     // Disconnect, change any config key/value, then reconnect to the previous
     // location: the country and city the app last connected to, or the same
     // server when the connection was not one the app made (see the .cpp).
@@ -101,6 +110,8 @@ public:
     // "ipv6" -> "on"), or from the CLI's settings file until the first one.
     QMap<QString, QString> settings() const { return m_settings; }
     bool        portForwardingEnabled() const;
+    // Measures the servers' latency and download speed.
+    ServerRater* serverRater() const { return m_serverRater; }
 
 signals:
     void installedResult(bool installed);
@@ -163,6 +174,7 @@ private:
     QMap<QString, QString> m_settings;   // see settings()
     int             m_configSetsInFlight = 0; // `config set` commands not yet finished
     ConnectQueue    m_connectQueue;           // one connect or disconnect at a time, newest request wins
+    ServerRater*    m_serverRater;            // set in the constructor
 
     // The settings saved in the CLI's settings.json, in fetchSettings() form.
     // Only what the user has changed is in there, so this is the fallback for

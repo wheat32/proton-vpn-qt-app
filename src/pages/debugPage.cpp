@@ -58,7 +58,7 @@ constexpr AccountType ACCOUNT_PREVIEW_CHOICES[] = {
 // The app's version for the dialog tests.
 QString appVersionOrPlaceholder()
 {
-    const QString version = AppVersion::embedded().appVersion;
+    const QString version = AppVersion::embedded().fullVersion();
     return version.isEmpty() == true ? UNKNOWN_VERSION : version;
 }
 
@@ -184,8 +184,9 @@ DebugPage::DebugPage(QWidget* parent)
     updateDialogBtn->setCursor(Qt::PointingHandCursor);
     connect(updateDialogBtn, &QPushButton::clicked, this, [this]()
     {
-        UpdateAvailableDialog* dlg =
-            new UpdateAvailableDialog(appVersionOrPlaceholder(), QStringLiteral("99.0.0"), this);
+        const ReleaseFeed::NewRelease release{.version = QStringLiteral("99.0.0"), .url = QString(),
+                                              .isPrerelease = false};
+        UpdateAvailableDialog* dlg = new UpdateAvailableDialog(appVersionOrPlaceholder(), release, this);
         dlg->setModal(true);
         dlg->show();
     });

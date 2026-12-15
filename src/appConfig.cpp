@@ -132,6 +132,35 @@ int AppConfig::statusCheckSeconds(const StatusCheck value)
 }
 
 // static
+QString AppConfig::measurementSpeedName(const MeasurementSpeed value)
+{
+    switch (value)
+    {
+        case MeasurementSpeed::Fast:
+            return QStringLiteral("fast");
+
+        case MeasurementSpeed::Thorough:
+            return QStringLiteral("thorough");
+
+        default:
+            return QStringLiteral("balanced");
+    }
+}
+
+// static
+AppConfig::MeasurementSpeed AppConfig::measurementSpeedFromName(const QString& name)
+{
+    for (const MeasurementSpeed value : {MeasurementSpeed::Fast, MeasurementSpeed::Thorough})
+    {
+        if (name == measurementSpeedName(value))
+        {
+            return value;
+        }
+    }
+    return MeasurementSpeed::Balanced;
+}
+
+// static
 QString AppConfig::themeName(const Theme theme)
 {
     switch (theme)
@@ -206,10 +235,15 @@ void AppConfig::load()
     m_splitViewCountriesRatio = std::clamp(
         obj.value(QStringLiteral("split_view_countries_ratio")).toDouble(SPLIT_RATIO_DEFAULT),
         SPLIT_RATIO_MIN, SPLIT_RATIO_MAX);
+    m_countryIndexWidth = std::max(COUNTRY_INDEX_FIT,
+                                   obj.value(QStringLiteral("country_index_width")).toInt(COUNTRY_INDEX_FIT));
 
     m_globePauseWhenUnfocused = obj.value(QStringLiteral("globe_pause_when_unfocused")).toBool(false);
     m_globeAnimation = globeAnimationFromName(obj.value(QStringLiteral("globe_animation")).toString());
     m_statusCheck = statusCheckFromName(obj.value(QStringLiteral("status_check")).toString());
+    m_measureLatencyAtStartup = obj.value(QStringLiteral("measure_latency_at_startup")).toBool(false);
+    m_measurementSpeed = measurementSpeedFromName(obj.value(QStringLiteral("measurement_speed")).toString());
+    m_forgetOldMeasurements = obj.value(QStringLiteral("forget_old_measurements")).toBool(true);
 
     const QString themeStr = obj.value(QStringLiteral("theme")).toString(QStringLiteral("system"));
     if (themeStr == QStringLiteral("dark"))
@@ -247,9 +281,13 @@ void AppConfig::logLoadedConfig() const
     DBG_SETTINGS(QStringLiteral("  log_to_file              = ") + boolText(m_logToFile));
     DBG_SETTINGS(QStringLiteral("  verbose_logging          = ") + boolText(m_verboseLogging));
     DBG_SETTINGS(QStringLiteral("  split_view_countries_ratio = ") + QString::number(m_splitViewCountriesRatio));
+    DBG_SETTINGS(QStringLiteral("  country_index_width      = ") + QString::number(m_countryIndexWidth));
     DBG_SETTINGS(QStringLiteral("  theme                    = ") + themeName(m_theme));
     DBG_SETTINGS(QStringLiteral("  globe_animation          = ") + globeAnimationName(m_globeAnimation));
     DBG_SETTINGS(QStringLiteral("  status_check             = ") + statusCheckName(m_statusCheck));
+    DBG_SETTINGS(QStringLiteral("  measure_latency_at_startup = ") + boolText(m_measureLatencyAtStartup));
+    DBG_SETTINGS(QStringLiteral("  measurement_speed        = ") + measurementSpeedName(m_measurementSpeed));
+    DBG_SETTINGS(QStringLiteral("  forget_old_measurements  = ") + boolText(m_forgetOldMeasurements));
     DBG_SETTINGS(QStringLiteral("  globe_pause_when_unfocused = ") + boolText(m_globePauseWhenUnfocused));
 }
 
@@ -280,8 +318,12 @@ bool AppConfig::save() const
     obj[QStringLiteral("log_to_file")] = m_logToFile;
     obj[QStringLiteral("verbose_logging")] = m_verboseLogging;
     obj[QStringLiteral("split_view_countries_ratio")] = m_splitViewCountriesRatio;
+    obj[QStringLiteral("country_index_width")] = m_countryIndexWidth;
     obj[QStringLiteral("globe_animation")] = globeAnimationName(m_globeAnimation);
     obj[QStringLiteral("status_check")] = statusCheckName(m_statusCheck);
+    obj[QStringLiteral("measure_latency_at_startup")] = m_measureLatencyAtStartup;
+    obj[QStringLiteral("measurement_speed")] = measurementSpeedName(m_measurementSpeed);
+    obj[QStringLiteral("forget_old_measurements")] = m_forgetOldMeasurements;
     obj[QStringLiteral("globe_pause_when_unfocused")] = m_globePauseWhenUnfocused;
 
     obj[QStringLiteral("theme")] = themeName(m_theme);
@@ -372,6 +414,17 @@ void AppConfig::setSplitViewCountriesRatio(const double value)
     (void)save();
 }
 
+int AppConfig::countryIndexWidth() const { return m_countryIndexWidth; }
+
+void AppConfig::setCountryIndexWidth(const int value)
+{
+    const int width = std::max(COUNTRY_INDEX_FIT, value);
+    if (m_countryIndexWidth == width) return;
+    DBG_SETTINGS(QStringLiteral("Setting changed: country_index_width = ") + QString::number(width));
+    m_countryIndexWidth = width;
+    (void)save();
+}
+
 bool AppConfig::closeToTray() const { return m_closeToTray; }
 
 void AppConfig::setCloseToTray(const bool value)
@@ -399,6 +452,36 @@ void AppConfig::setStatusCheck(const StatusCheck value)
     if (m_statusCheck == value) return;
     DBG_SETTINGS(QStringLiteral("Setting changed: status_check = ") + statusCheckName(value));
     m_statusCheck = value;
+    (void)save();
+}
+
+bool AppConfig::measureLatencyAtStartup() const { return m_measureLatencyAtStartup; }
+
+void AppConfig::setMeasureLatencyAtStartup(const bool value)
+{
+    if (m_measureLatencyAtStartup == value) return;
+    DBG_SETTINGS(QStringLiteral("Setting changed: measure_latency_at_startup = ") + boolText(value));
+    m_measureLatencyAtStartup = value;
+    (void)save();
+}
+
+AppConfig::MeasurementSpeed AppConfig::measurementSpeed() const { return m_measurementSpeed; }
+
+void AppConfig::setMeasurementSpeed(const MeasurementSpeed value)
+{
+    if (m_measurementSpeed == value) return;
+    DBG_SETTINGS(QStringLiteral("Setting changed: measurement_speed = ") + measurementSpeedName(value));
+    m_measurementSpeed = value;
+    (void)save();
+}
+
+bool AppConfig::forgetOldMeasurements() const { return m_forgetOldMeasurements; }
+
+void AppConfig::setForgetOldMeasurements(const bool value)
+{
+    if (m_forgetOldMeasurements == value) return;
+    DBG_SETTINGS(QStringLiteral("Setting changed: forget_old_measurements = ") + boolText(value));
+    m_forgetOldMeasurements = value;
     (void)save();
 }
 
@@ -577,9 +660,13 @@ void AppConfig::resetToDefaults()
     m_logToFile              = false;
     m_verboseLogging         = false;
     m_splitViewCountriesRatio = SPLIT_RATIO_DEFAULT;
+    m_countryIndexWidth       = COUNTRY_INDEX_FIT;
     m_globeAnimation          = GlobeAnimation::Auto;
     m_globePauseWhenUnfocused = false;
     m_statusCheck             = StatusCheck::Balanced;
+    m_measureLatencyAtStartup = false;
+    m_measurementSpeed        = MeasurementSpeed::Balanced;
+    m_forgetOldMeasurements   = true;
     FileLogger::instance().setEnabled(false);
     VerboseLog::setSetting(false);
 }

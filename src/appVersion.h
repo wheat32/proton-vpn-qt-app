@@ -15,22 +15,41 @@ namespace AppVersion
 {
 struct Info
 {
-    QString appVersion;   // "1.13.1"; empty when the file could not be read
-    QString cliTestedMin; // oldest CLI the app was tested with
-    QString cliTestedMax; // newest CLI the app was tested with
-    bool    prerelease = false;
+    QString appVersion;        // "1.13.1"; empty when the file could not be read
+    QString prereleaseVersion; // "beta.1"; empty for a normal release
+    QString cliTestedMin;      // oldest CLI the app was tested with
+    QString cliTestedMax;      // newest CLI the app was tested with
+
+    // Whether this build is a pre-release.
+    [[nodiscard]] bool isPrerelease() const
+    {
+        return prereleaseVersion.isEmpty() == false;
+    }
+
+    // "1.13.1" for a normal release, "1.13.1-beta.1" for a pre-release. Empty
+    // when the app version is unknown. The version shown, released and
+    // compared everywhere; appVersion alone does not tell a pre-release from
+    // its release.
+    [[nodiscard]] QString fullVersion() const
+    {
+        if (appVersion.isEmpty() == true || isPrerelease() == false)
+        {
+            return appVersion;
+        }
+        return appVersion + QLatin1Char('-') + prereleaseVersion;
+    }
 };
 
 // Reads the fields out of version.json's contents. A missing key leaves its
-// field empty (false for `prerelease`).
+// field empty; an empty or missing `prerelease_version` is a normal release.
 inline Info parse(const QByteArray& json)
 {
     const QJsonObject root = QJsonDocument::fromJson(json).object();
     Info info;
-    info.appVersion   = root.value(QStringLiteral("app_version")).toString();
-    info.cliTestedMin = root.value(QStringLiteral("cli_version_tested_min")).toString();
-    info.cliTestedMax = root.value(QStringLiteral("cli_version_tested_max")).toString();
-    info.prerelease   = root.value(QStringLiteral("prerelease")).toBool(false);
+    info.appVersion        = root.value(QStringLiteral("app_version")).toString().trimmed();
+    info.prereleaseVersion = root.value(QStringLiteral("prerelease_version")).toString().trimmed();
+    info.cliTestedMin      = root.value(QStringLiteral("cli_version_tested_min")).toString();
+    info.cliTestedMax      = root.value(QStringLiteral("cli_version_tested_max")).toString();
     return info;
 }
 

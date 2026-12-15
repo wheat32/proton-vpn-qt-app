@@ -18,6 +18,8 @@
 #
 # Output:
 #   dist/ProtonVPN-Qt-<version>-lite-<arch>.AppImage
+#   where <version> is the full version: 1.16.0, or 1.16.0-beta.1 for a
+#   pre-release (see src/version.json).
 
 set -euo pipefail
 
@@ -29,7 +31,9 @@ OUTPUT_DIR="${SCRIPT_DIR}/dist"
 APP_ID="io.github.wheat32.ProtonVPNQt"
 
 # -- Read version --------------------------------------------------------------
-VERSION=$(python3 -c "import json; print(json.load(open('${SCRIPT_DIR}/src/version.json'))['app_version'])")
+# The same rule as the app (src/appVersion.h) and the release workflow: a
+# non-empty prerelease_version is appended after a hyphen.
+VERSION=$(python3 -c "import json; d = json.load(open('${SCRIPT_DIR}/src/version.json')); p = d.get('prerelease_version') or ''; print(d['app_version'] + ('-' + p if p else ''))")
 
 # -- Color helpers -------------------------------------------------------------
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'

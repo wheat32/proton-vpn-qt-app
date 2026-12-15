@@ -16,13 +16,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Only the first push with a new app_version is a release: once its tag
-  # exists, every other job is skipped. To republish a version, delete its tag.
+  # Only the first push with a new version is a release: once its tag exists,
+  # every other job is skipped. To republish a version, delete its tag. The
+  # version is app_version, plus prerelease_version after a hyphen when that is
+  # set (1.16.0-beta.1), which makes the release a GitHub pre-release that is
+  # not marked latest.
   check-version:
     name: Check for a New Version
     runs-on: ubuntu-26.04
     outputs:
       publish: ${{ steps.released.outputs.publish }}
+      version: ${{ steps.released.outputs.version }}
+      tag: ${{ steps.released.outputs.tag }}
+      prerelease: ${{ steps.released.outputs.prerelease }}
 
     steps:
       - name: Checkout
@@ -39,7 +45,26 @@ jobs:
             echo "::error::Could not read app_version from src/version.json."
             exit 1
           fi
+
+          # The same rule as the app (src/appVersion.h) and the AppImage
+          # scripts: a non-empty prerelease_version (eg "beta.1") makes this a
+          # pre-release, 1.16.0-beta.1. Empty or missing: a normal release.
+          PRERELEASE=$(jq -r '.prerelease_version // ""' src/version.json)
+          if [[ -n "$PRERELEASE" ]]; then
+            # The app's update check (src/releaseVersion.h) only reads labels
+            # made of these, dot-separated like "beta.1".
+            if [[ ! "$PRERELEASE" =~ ^[0-9A-Za-z.-]+$ ]]; then
+              echo "::error::prerelease_version '$PRERELEASE' may only contain letters, digits, dots and hyphens (eg beta.1)."
+              exit 1
+            fi
+            VERSION="$VERSION-$PRERELEASE"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
           TAG="v$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
           # ls-remote exits 0 when the tag exists and 2 when it does not.
           status=0
@@ -448,16 +473,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install jq
-        run: sudo apt-get install -y jq
-
+      # The version is the one check-version read, so the tag it found free is
+      # the tag published.
       - name: Read version
         id: tag
+        env:
+          VERSION: ${{ needs.check-version.outputs.version }}
+          TAG: ${{ needs.check-version.outputs.tag }}
+          IS_PRERELEASE: ${{ needs.check-version.outputs.prerelease }}
         run: |
-          VERSION=$(jq -r '.app_version' src/version.json)
           echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "TAG=v$VERSION" >> "$GITHUB_OUTPUT"
-          echo "NAME=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "TAG=$TAG" >> "$GITHUB_OUTPUT"
+          echo "NAME=$TAG" >> "$GITHUB_OUTPUT"
+          echo "IS_PRERELEASE=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
 
       - name: Download native tarball x86_64
         uses: actions/download-artifact@v8
@@ -560,4 +588,5 @@ jobs:
             proton-vpn-qt-app-linux-x86_64.tar.gz
             io.github.wheat32.ProtonVPNQt-x86_64.flatpak
             io.github.wheat32.ProtonVPNQt-aarch64.flatpak
-          make_latest: true
+          prerelease: ${{ steps.tag.outputs.IS_PRERELEASE == 'true' }}
+          make_latest: ${{ steps.tag.outputs.IS_PRERELEASE != 'true' }}

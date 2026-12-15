@@ -23,10 +23,12 @@ const QString RELEASES_URL = QStringLiteral("https://github.com/wheat32/proton-v
 } // namespace
 
 UpdateAvailableDialog::UpdateAvailableDialog(const QString& currentVersion,
-                                             const QString& newVersion,
+                                             const ReleaseFeed::NewRelease& release,
                                              QWidget* parent)
     : QDialog(parent)
 {
+    const QString downloadUrl = release.url.isEmpty() == true ? RELEASES_URL : release.url;
+
     setWindowTitle(tr("Update Available"));
     setMinimumWidth(UPDATE_MIN_WIDTH);
     setAttribute(Qt::WA_DeleteOnClose);
@@ -49,12 +51,15 @@ UpdateAvailableDialog::UpdateAvailableDialog(const QString& currentVersion,
     divider->setObjectName(QStringLiteral("sidebarDivider"));
     layout->addWidget(divider);
 
-    // Body
+    // Body. Only someone on a pre-release is offered one (see releaseFeed.h).
+    const QString intro = release.isPrerelease == true
+        ? tr("A new pre-release of ProtonVPN Qt App is available.")
+        : tr("A new version of ProtonVPN Qt App is available.");
     QLabel* bodyLabel = new QLabel(
         QStringLiteral("<p>%1</p><p>%2<br>%3</p>")
-            .arg(tr("A new version of ProtonVPN Qt App is available.").toHtmlEscaped(),
+            .arg(intro.toHtmlEscaped(),
                  tr("Current version: <b>v%1</b>").arg(currentVersion.toHtmlEscaped()),
-                 tr("New version: <b>v%1</b>").arg(newVersion.toHtmlEscaped())),
+                 tr("New version: <b>v%1</b>").arg(release.version.toHtmlEscaped())),
         this);
     bodyLabel->setTextFormat(Qt::RichText);
     bodyLabel->setWordWrap(true);
@@ -72,20 +77,20 @@ UpdateAvailableDialog::UpdateAvailableDialog(const QString& currentVersion,
     downloadBtn->setObjectName(QStringLiteral("dialogButton"));
     downloadBtn->setCursor(Qt::PointingHandCursor);
     downloadBtn->setDefault(true);
-    connect(downloadBtn, &QPushButton::clicked, this, [this]()
+    connect(downloadBtn, &QPushButton::clicked, this, [this, downloadUrl]()
     {
         // QDesktopServices::openUrl() goes through the desktop portal and silently
         // no-ops from a windowed app on some Wayland/KDE setups (returns true but
         // never launches anything). Spawning xdg-open directly is reliable here.
-        const auto [program, args] = buildHostCommand(QStringLiteral("xdg-open"), {RELEASES_URL});
+        const auto [program, args] = buildHostCommand(QStringLiteral("xdg-open"), {downloadUrl});
         if (QProcess::startDetached(program, args) == false)
         {
-            DBG_APP(QStringLiteral("Failed to open browser for update download: ") + RELEASES_URL);
+            DBG_APP(QStringLiteral("Failed to open browser for update download: ") + downloadUrl);
             QMessageBox::information(
                 this,
                 tr("Open Manually"),
                 tr("Couldn't open your browser automatically. Please visit this page to download the update:\n\n%1")
-                    .arg(RELEASES_URL));
+                    .arg(downloadUrl));
         }
     });
     connect(downloadBtn, &QPushButton::clicked, this, &QDialog::accept);

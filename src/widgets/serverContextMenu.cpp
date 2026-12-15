@@ -1,6 +1,8 @@
 #include "serverContextMenu.h"
 #include "../appConfig.h"
 #include "../favoritesManager.h"
+#include "../vpnManager.h"
+#include "../dialogs/measureDialog.h"
 #include "../dialogs/serverPropertiesDialog.h"
 
 #include <QAction>
@@ -51,6 +53,16 @@ void ServerContextMenu::exec(VpnManager* manager, const QString& countryCode, co
                                             : tr("Add to Favorites"));
         menu.addSeparator();
     }
+    QAction* latencyAction = menu.addAction(tr("Measure Latency"));
+    QAction* downloadAction = menu.addAction(tr("Measure Download Speed"));
+    // It connects to the location, which the CLI turns down on the free plan.
+    if (manager->accountType() == AccountType::Free)
+    {
+        downloadAction->setEnabled(false);
+        downloadAction->setToolTip(tr("Choosing where to connect needs a paid plan."));
+        menu.setToolTipsVisible(true);
+    }
+    menu.addSeparator();
     QAction* propertiesAction = menu.addAction(tr("Properties…"));
 
     ClosingClickWatcher closingClick;
@@ -71,11 +83,18 @@ void ServerContextMenu::exec(VpnManager* manager, const QString& countryCode, co
     {
         FavoritesManager::instance().toggle(countryCode, countryName, city);
     }
-    else if (chosen == propertiesAction)
+    else
     {
         if (popup != nullptr)
         {
             popup->hide();
+        }
+        // A measurement shows its results in the Properties window.
+        if (chosen != propertiesAction)
+        {
+            const ServerRater::Kind kind = chosen == latencyAction ? ServerRater::Kind::Latency
+                                                                   : ServerRater::Kind::Download;
+            if (MeasureDialog::run(manager, kind, countryCode, city, window) == false) return;
         }
         ServerPropertiesDialog dialog(manager, countryCode, countryName, city, window);
         dialog.exec();
