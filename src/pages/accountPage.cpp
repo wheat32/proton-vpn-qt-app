@@ -6,19 +6,17 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLinearGradient>
-#include <QMessageBox>
+#include <QLocale>
 #include <QPainter>
-#include <QProcess>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
-#include "../debug.h"
+#include "../browser.h"
 #include "../geoUtils.h"
 #include "../uiHelpers.h"
-#include "../cli/flatpakUtils.h"
 #include "../rating/ratingFormat.h"
 #include "../widgets/elidaLabel.h"
 #include "../widgets/styleUtils.h"
@@ -59,19 +57,6 @@ constexpr QColor LOCKED(0x88, 0x88, 0xaa);
 
 const QString MANAGE_URL  = QStringLiteral("https://account.protonvpn.com");
 const QString UPGRADE_URL = QStringLiteral("https://account.protonvpn.com/pricing");
-
-// QDesktopServices::openUrl() can silently do nothing on some Wayland
-// desktops, so the browser is started directly (as the update dialog does).
-void openInBrowser(const QString& url, QWidget* parent)
-{
-    const auto [program, args] = buildHostCommand(QStringLiteral("xdg-open"), {url});
-    if (QProcess::startDetached(program, args) == true) return;
-    DBG_APP(QStringLiteral("Failed to open the browser for ") + url);
-    QMessageBox::information(parent, QCoreApplication::translate("AccountPage", "Open Manually"),
-                             QCoreApplication::translate("AccountPage",
-                                                         "Your browser could not be opened. Visit this page:\n\n%1")
-                                 .arg(url));
-}
 
 QPixmap featureIcon(const AccountType type)
 {
@@ -115,7 +100,7 @@ QWidget* makeCard(QWidget* parent, QBoxLayout* into)
 
 QLabel* makeHeader(const QString& text, QWidget* parent, QBoxLayout* into)
 {
-    QLabel* header = new QLabel(text.toUpper(), parent);
+    QLabel* header = new QLabel(QLocale().toUpper(text), parent);
     header->setObjectName(QStringLiteral("appSectionHeader"));
     into->addWidget(header);
     return header;
@@ -250,7 +235,7 @@ AccountPage::AccountPage(VpnManager* manager, QWidget* parent)
     m_manageBtn->setToolTip(tr("Open Proton's account website in your browser"));
     connect(m_manageBtn, &QPushButton::clicked, this, [this]()
     {
-        openInBrowser(MANAGE_URL, window());
+        Browser::open(MANAGE_URL, window());
     });
     m_profileRow->addWidget(m_manageBtn, 0, Qt::AlignVCenter);
     showName(RatingFormat::none());
@@ -323,7 +308,7 @@ AccountPage::AccountPage(VpnManager* manager, QWidget* parent)
     m_plansBtn->setToolTip(tr("Open Proton's pricing page in your browser"));
     connect(m_plansBtn, &QPushButton::clicked, this, [this]()
     {
-        openInBrowser(UPGRADE_URL, window());
+        Browser::open(UPGRADE_URL, window());
     });
     m_footerRow->addWidget(m_plansBtn, 0, Qt::AlignVCenter);
     planLayout->addWidget(m_planFooter);

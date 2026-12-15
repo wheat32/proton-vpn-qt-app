@@ -4,10 +4,10 @@
 #include <QPushButton>
 #include <QLineEdit>
 #include <QComboBox>
-#include <QTabWidget>
 #include <QVBoxLayout>
 #include <QTimer>
 #include <functional>
+#include <tuple>
 #include <utility>
 #include "../vpnManager.h"
 #include "../cli/natpmpManager.h"
@@ -18,6 +18,8 @@ class CollapsibleSection;
 class PlusDivider;
 class QButtonGroup;
 class QResizeEvent;
+class QStackedWidget;
+class QToolButton;
 
 class CliSettingControls;
 class GlobeAnimationCombo;
@@ -54,7 +56,7 @@ signals:
 private:
     VpnManager* m_manager;
     NatPmpManager* m_natPmpManager = nullptr;
-    // The VPN tab's toggles and combo boxes made by makeToggleRow() and
+    // The VPN section's toggles and combo boxes made by makeToggleRow() and
     // makeComboRow().
     CliSettingControls* m_cliControls = nullptr;
 
@@ -73,7 +75,7 @@ private:
     ToggleWithStatus* m_killSwitchToggle   = nullptr;
     QWidget*      m_killSwitchSubPanel = nullptr;
     // True while an applyConfigValueAndReconnect() sequence is in flight;
-    // keeps the whole VPN card disabled through the Disconnected interim.
+    // keeps the VPN settings disabled through the Disconnected interim.
     bool m_sequencePending = false;
 
     // Auto-start (XDG autostart .desktop file)
@@ -92,8 +94,10 @@ private:
     // Desktop notifications
     ToggleWithStatus* m_notificationsToggle = nullptr;
 
-    // Theme selector combo box
+    // The theme: picked with preview tiles, kept in a hidden combo box that
+    // the quick settings copy as they do any other.
     QComboBox* m_themeCombo = nullptr;
+    QButtonGroup* m_themeTiles = nullptr;
     GlobeAnimationCombo* m_globeCombo = nullptr;
     ToggleWithStatus* m_globePauseToggle = nullptr;
     // Pause When Unfocused only applies while the globe can show.
@@ -109,73 +113,89 @@ private:
     // "Clear favorites" row – shown only when favorites is non-empty
     QWidget* m_clearFavoritesRow = nullptr;
 
-    // Clickable "About" row in the App tab (event filter handles the click)
-    QWidget* m_aboutRow = nullptr;
-
-    // "Show Favorites Dropdown" toggle in the Appearance tab – disabled when
-    // the Favorites system is turned off from the App tab.
+    // "Show Favorites Dropdown" toggle in the Appearance section – disabled
+    // when the Favorites system is turned off from the App section.
     QWidget*          m_showFavoritesDropdownRow    = nullptr;
     ToggleWithStatus* m_showFavoritesDropdownToggle = nullptr;
 
-    // Plus Members Only section (VPN tab), and the Plus settings inside its
+    // The VPN section's Plus settings, and the Plus settings inside its
     // Advanced section
     QWidget*     m_plusSection         = nullptr;
     PlusDivider* m_plusDivider         = nullptr;
     QWidget*     m_advancedPlusSection = nullptr;
     PlusDivider* m_advancedPlusDivider = nullptr;
 
-    // The card widget that wraps all VPN-tab settings - disabled en-masse
-    // while the VPN is connecting or disconnecting.
+    // Everything in the VPN section but its note and Refresh button:
+    // disabled en masse while the VPN is connecting or disconnecting.
     QWidget* m_vpnCard = nullptr;
 
-    // Plus Members Only section (App tab)
+    // Plus-only settings (App section)
     QWidget*     m_appPlusSection = nullptr;
     PlusDivider* m_appPlusDivider = nullptr;
 
-    // Plus Members Only section (Appearance tab)
+    // Plus-only settings (Appearance section)
     QWidget*     m_appearancePlusSection = nullptr;
     PlusDivider* m_appearancePlusDivider = nullptr;
 
     // Installed CLI version (cached when cliVersionReady fires)
     QString m_installedCliVersion;
 
-    QPushButton* m_refreshBtn;
-    QLabel* m_statusLabel;
-    QTimer* m_spinnerTimer;
+    // The VPN section's note on where its settings live, which shows the
+    // progress while they are read, and the button that reads them again.
+    QToolButton* m_refreshBtn = nullptr;
+    QLabel* m_statusLabel = nullptr;
+    QTimer* m_spinnerTimer = nullptr;
     int m_spinnerFrame = 0;
 
-    // The VPN tab widget – watched via eventFilter to keep m_refreshBtn
-    // positioned as a floating overlay in its top-right corner.
-    QWidget* m_vpnTabWidget = nullptr;
+    // The sections (VPN, App, Appearance), each a scrolling column of cards,
+    // and the buttons that switch between them: a segmented control under
+    // the title, or in a wide window a list beside the settings.
+    QStackedWidget* m_sections   = nullptr;
+    QWidget*        m_nav        = nullptr;
+    QBoxLayout*     m_navLayout  = nullptr;
+    QButtonGroup*   m_navGroup   = nullptr;
+    QList<QIcon>    m_navIcons;
+    QHBoxLayout*    m_topRow     = nullptr;
+    QWidget*        m_topColumn  = nullptr;
+    QVBoxLayout*    m_topLayout  = nullptr;
+    QHBoxLayout*    m_bodyLayout = nullptr;
+    bool            m_wideLayout = true;
+    // Adds a section and its button; returns the column its cards go in.
+    std::pair<QWidget*, QVBoxLayout*> addSection(const QString& name, const QString& iconResource);
+    void buildSectionNav();
+    void setWideLayout(bool wide);
 
-    // Tab builders - one per QTabWidget page, called from the constructor.
-    void buildAppTab(QTabWidget* tabs);
-    void buildAppearanceTab(QTabWidget* tabs);
-    void buildVpnTab(QTabWidget* tabs);
-    // Scroll area + "infoCard" container shared by the tabs.
-    static std::pair<QWidget*, QVBoxLayout*> makeTabCard(QWidget* tabPage);
-    // Scroll area + transparent container for a tab laid out as titled
-    // sections, each in its own card (the App and Appearance tabs).
-    static std::pair<QWidget*, QVBoxLayout*> makeSectionedTab(QWidget* tabPage);
-    // Fills a tab with a scroll area showing `content`, under the tab's own
-    // layout (the VPN tab adds its status line to that layout).
-    static void addTabScrollArea(QWidget* tabPage, QWidget* content);
-    // Adds an uppercase section title, preceded by a divider unless it is the
+    // Section builders, called from the constructor.
+    void buildVpnSection();
+    void buildAppSection();
+    void buildAppearanceSection();
+    // Adds an uppercase section title, with room before it unless it is the
     // first thing in the layout.
     static void addSectionHeader(QWidget* parent, QVBoxLayout* layout, const QString& title);
     // Adds an empty "infoCard" to hold one section's rows.
     static std::pair<QWidget*, QVBoxLayout*> addSectionCard(QWidget* parent, QVBoxLayout* layout);
-    CollapsibleSection* addAdvancedSection(QWidget* parent, QVBoxLayout* layout, bool inCard);
+    CollapsibleSection* addAdvancedSection(QWidget* parent, QVBoxLayout* layout, const QString& summary);
+    std::tuple<PlusDivider*, QWidget*, QVBoxLayout*> addPlusSection(QWidget* parent, QVBoxLayout* layout);
+    void addThemeRow(QWidget* card, QVBoxLayout* cardLayout);
+    void addAboutRow(QWidget* card, QVBoxLayout* cardLayout);
+    // Where the VPN section's settings live, under its title.
+    [[nodiscard]] static QString cliNote();
 
-    // Wide layout: a list of the sections beside the settings instead of the
-    // tab bar above them (see WIDE_LAYOUT_MIN_WIDTH in the .cpp).
-    QTabWidget*   m_tabs       = nullptr;
-    QWidget*      m_nav        = nullptr;
-    QButtonGroup* m_navGroup   = nullptr;
-    bool          m_wideLayout = false;
-    void buildSectionNav();
-    void setWideLayout(bool wide);
-    void positionRefreshButton() const;
+    // Rows whose control is wide (a dropdown or a button): it goes under the
+    // row's text when there is not room beside it (see fitRows()).
+    struct FitRow
+    {
+        QBoxLayout* layout;
+        QWidget* control;
+    };
+    QList<FitRow> m_fitRows;
+    // The width the startup server's button has under its row's text.
+    int m_serverButtonRoom = QWIDGETSIZE_MAX;
+    void fitRow(QBoxLayout* layout, QWidget* control);
+    void fitRows();
+    // The space right of each section's column: the wide layout's share of what
+    // centering the list and column together leaves over.
+    void setSurfaceRightMargins(int right) const;
 
     QList<QuickSettingSource> m_quickSettingSources;
     // Lists a setting for the quick settings, and gives its row the

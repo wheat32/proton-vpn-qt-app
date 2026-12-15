@@ -161,6 +161,7 @@ info "Building ProtonVPN Qt App (Release)..."
 cmake -S "${SCRIPT_DIR}/src" -B "${BUILD_ROOT}/native" \
       -DCMAKE_BUILD_TYPE=Release -G Ninja \
       -DBUILD_TESTING=OFF \
+      -DREQUIRE_TRANSLATIONS=ON \
       -DCMAKE_PREFIX_PATH="${QT_DIR}" \
       -DCMAKE_C_FLAGS="-march=${MARCH}" \
       -DCMAKE_CXX_FLAGS="-march=${MARCH}"
@@ -346,6 +347,11 @@ LD_LIBRARY_PATH="${QT_DIR}/lib:${FAKE_LIBS}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 NO_STRIP=1 \
     "${LINUXDEPLOY_QT_EXTRACTED}/usr/bin/linuxdeploy-plugin-qt" \
     --appdir "${APPDIR}"
+
+# The app's translations are compiled in; Qt's own (its dialogs' buttons) come
+# from usr/translations, where linuxdeploy-plugin-qt puts them and qt.conf points.
+compgen -G "${APPDIR}/usr/translations/qtbase_*.qm" >/dev/null \
+    || die "Qt's translations were not bundled into ${APPDIR}/usr/translations"
 
 rm -f "${APPDIR}/usr/plugins/imageformats/kimg_jxr.so"
 rm -f "${APPDIR}/usr/lib/libjxrglue.so.0"

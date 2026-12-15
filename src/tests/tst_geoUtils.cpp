@@ -30,6 +30,22 @@ private slots:
         QCOMPARE(GeoUtils::countryCodeToName(QStringLiteral("ZZ")), QStringLiteral("ZZ"));
     }
 
+    void countryName_knownCode_ignoresFallback()
+    {
+        // The app's own name, which a translation changes; not the CLI's.
+        QCOMPARE(GeoUtils::countryName(QStringLiteral("DE"), QStringLiteral("CLI name")), QStringLiteral("Germany"));
+    }
+
+    void countryName_unknownCode_returnsFallback()
+    {
+        QCOMPARE(GeoUtils::countryName(QStringLiteral("XX"), QStringLiteral("Atlantis")), QStringLiteral("Atlantis"));
+    }
+
+    void countryName_unknownCodeNoFallback_returnsCode()
+    {
+        QCOMPARE(GeoUtils::countryName(QStringLiteral("XX"), QString()), QStringLiteral("XX"));
+    }
+
     void countryCodeToName_emptyString_returnsEmptyString()
     {
         QCOMPARE(GeoUtils::countryCodeToName(QString()), QString());

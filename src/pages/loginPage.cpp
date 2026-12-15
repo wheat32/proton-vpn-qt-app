@@ -588,16 +588,17 @@ void LoginPage::onCliVersionReady(const QString& version)
         ? (cliVersionMin + QStringLiteral("-") + cliVersionMax)
         : (cliVersionMin.isEmpty() ? cliVersionMax : cliVersionMin);
 
+    // The space before it is in the sentences that take it: not every language puts one there.
     static const QString WORKAROUND_MSG = tr(
-        " If you cannot log in due to this incompatibility, open a terminal and run "
+        "If you cannot log in due to this incompatibility, open a terminal and run "
         "<code>protonvpn connect</code> as a workaround until an update is released.");
 
     const QString msg = tooNew == true
         ? tr("Your Proton VPN CLI (<b>v%1</b>) is newer than the tested range (<b>%2</b>). "
-             "Things may work fine, but you could encounter unexpected behavior.%3")
+             "Things may work fine, but you could encounter unexpected behavior. %3")
               .arg(version, rangeStr, WORKAROUND_MSG)
         : tr("Your Proton VPN CLI (<b>v%1</b>) is older than the tested range (<b>%2</b>). "
-             "Some features may not work correctly. Consider upgrading the CLI.%3")
+             "Some features may not work correctly. Consider upgrading the CLI. %3")
               .arg(version, rangeStr, WORKAROUND_MSG);
 
     m_versionBanner = new InfoBanner(msg, this);

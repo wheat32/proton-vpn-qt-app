@@ -84,7 +84,7 @@ enum Column : int
 QLabel* addSectionHeader(QWidget* parent, QVBoxLayout* layout, const QString& title)
 {
     layout->addSpacing(SECTION_TOP_SPACING);
-    QLabel* header = new QLabel(title.toUpper(), parent);
+    QLabel* header = new QLabel(QLocale().toUpper(title), parent);
     header->setObjectName(QStringLiteral("appSectionHeader"));
     layout->addWidget(header);
     return header;
@@ -248,7 +248,7 @@ ServerPropertiesDialog::ServerPropertiesDialog(VpnManager* manager, const QStrin
                                                const QString& countryName, const QString& city,
                                                QWidget* parent)
     : QDialog(parent), m_manager(manager), m_countryCode(countryCode.toUpper()),
-      m_countryName(countryName), m_city(city)
+      m_countryName(GeoUtils::countryName(countryCode, countryName)), m_city(city)
 {
     const QString place = m_city.isEmpty() == true
         ? m_countryName

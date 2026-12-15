@@ -50,6 +50,7 @@ modules:
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
       - -DBUILD_TESTING=OFF
+      - -DREQUIRE_TRANSLATIONS=ON
     subdir: src
     sources:
       - type: dir

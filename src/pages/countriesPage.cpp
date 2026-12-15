@@ -685,7 +685,7 @@ QList<LocationList::Item> CountriesPage::buildItems(int* listed, bool* latency, 
         const QString& code = it.value();
         LocationCatalog::Country country;
         country.code = code;
-        country.name = it.key();
+        country.name = GeoUtils::countryName(code, it.key());
         country.local = isLocal(code);
         country.citiesKnown = m_cityCache.contains(code);
         country.latency = valueOf(store.latencyAt(code, QString()));

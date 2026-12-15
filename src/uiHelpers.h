@@ -29,17 +29,17 @@ inline constexpr FeatureMeta kServerFeatures[] =
     {
         .keyword = "p2p",
         .resource = ":/assets/server-p2p.svg",
-        .tooltip = "P2P - Optimized for peer-to-peer file sharing"
+        .tooltip = QT_TRANSLATE_NOOP("FeatureMeta", "P2P - Optimized for peer-to-peer file sharing")
     },
     {
         .keyword = "secure core",
         .resource = ":/assets/server-secure-core.svg",
-        .tooltip = "Secure Core - Routes traffic through privacy-friendly countries"
+        .tooltip = QT_TRANSLATE_NOOP("FeatureMeta", "Secure Core - Routes traffic through privacy-friendly countries")
     },
     {
         .keyword = "tor",
         .resource = ":/assets/server-tor.svg",
-        .tooltip = "Tor - Routes traffic through the Tor anonymity network"
+        .tooltip = QT_TRANSLATE_NOOP("FeatureMeta", "Tor - Routes traffic through the Tor anonymity network")
     },
 };
 

@@ -23,9 +23,13 @@ namespace GeoUtils
     // server list names the country "UK". Any other code is returned as given.
     QString protonCountryCode(const QString& isoCode);
 
-    // Convert a 2-letter country code to its English display name
+    // Convert a 2-letter country code to its name in the app's language
     // (e.g. "US" -> "United States").  Returns the code itself if unknown.
     QString countryCodeToName(const QString& code);
+
+    // The country's name to show: in the app's language for a code it knows,
+    // else `fallback`, the CLI's own (English) name, else the code.
+    QString countryName(const QString& code, const QString& fallback);
 
     // Full name of a US state from its two-letter code ("NJ" -> "New Jersey").
     // Returns an empty string for an unknown code.

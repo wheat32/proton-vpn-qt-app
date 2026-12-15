@@ -177,10 +177,15 @@ constexpr int   DIALOG_BTN_SPACING        = 8;
 QString connectionLabel(const QString& countryCode, const QString& countryName,
                         const QString& city)
 {
-    return city.isEmpty()
-        ? QCoreApplication::translate("PickerRow", "\u26a1  Fastest in %1").arg(countryName)
-        : QStringLiteral("%1, %2").arg(countryName,
-                                       GeoUtils::cityWithRegion(countryCode, city));
+    // Saved with the name of the time, which may be another language's.
+    const QString country = GeoUtils::countryName(countryCode, countryName);
+    if (city.isEmpty() == true)
+    {
+        return QCoreApplication::translate("PickerRow", "\u26a1  Fastest in %1").arg(country);
+    }
+    //: A saved connection: its country, then its city, e.g. "United States, Secaucus, New Jersey".
+    return QCoreApplication::translate("PickerRow", "%1, %2").arg(country,
+                                                                  GeoUtils::cityWithRegion(countryCode, city));
 }
 
 // One "flag + label [+ date] [+ star]" popup row.
@@ -878,8 +883,11 @@ void RecentPicker::refresh()
     const bool withStar = AppConfig::instance().favoritesEnabled();
     for (const ConnectionEntry& e : entries)
     {
-        addConnectionRow(e.countryCode, e.countryName, e.city,
-                         QLocale().toString(e.connectedAt, tr("MMM d")), withStar);
+        //: When a recent connection was made, as a QDateTime format: "MMM d" is
+        //: e.g. "Mar 5". Reorder or replace it to suit the language.
+        const QString dateFormat = tr("MMM d");
+        addConnectionRow(e.countryCode, e.countryName, e.city, QLocale().toString(e.connectedAt, dateFormat),
+                         withStar);
     }
 }
 
@@ -2617,7 +2625,7 @@ void VpnPage::updateUi(const VpnState state, const QString& info)
         default: // Unknown
             m_powerBtn->setState(PowerButton::RingState::Unknown);
             m_powerBtn->setEnabled(false);
-            m_statusLabel->setText(QStringLiteral("\u280b Checking\u2026"));
+            m_statusLabel->setText(tr("%1 Checking\u2026").arg(QString::fromUtf8(kSpinnerFrames[0])));
             setStyleProperty(m_statusLabel, "vpnState", QStringLiteral("unknown"));
             m_infoLabel->setText(QString());
             stopElapsedTimer();

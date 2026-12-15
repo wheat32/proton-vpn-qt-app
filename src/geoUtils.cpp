@@ -283,6 +283,12 @@ QString countryCodeToName(const QString& code)
            : code;
 }
 
+QString countryName(const QString& code, const QString& fallback)
+{
+    const QString name = countryCodeToName(code);
+    return name == code && fallback.isEmpty() == false ? fallback : name;
+}
+
 // ---------------------------------------------------------------------------
 // US states
 //

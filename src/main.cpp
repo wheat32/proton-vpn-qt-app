@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QDBusConnection>
 #include <QDBusError>
+#include <QLibraryInfo>
 #include <QLockFile>
 #include <QLocale>
 #include <QMessageBox>
@@ -40,12 +41,21 @@ int main(int argc, char* argv[])
     QApplication::setApplicationName(QStringLiteral("ProtonVPN"));
     QApplication::setApplicationDisplayName(QStringLiteral("ProtonVPN"));
 
-    // Install translator for UI strings
+    // The app's translation into the first of the desktop's languages it has,
+    // and Qt's own in that same language (the buttons of its dialogs, a text
+    // field's menu, and right-to-left layout), so the two never mix.
     static QTranslator translator;
-    const QLocale locale = QLocale::system();
-    if (translator.load(locale, QStringLiteral("proton_vpn_qt"), QStringLiteral("_"), QStringLiteral(":/i18n")))
+    static QTranslator qtTranslator;
+    const bool translated = translator.load(QLocale::system(), QStringLiteral("proton_vpn_qt"), QStringLiteral("_"),
+                                            QStringLiteral(":/i18n"));
+    if (translated == true)
     {
         QApplication::installTranslator(&translator);
+        if (qtTranslator.load(QLocale(translator.language()), QStringLiteral("qtbase"), QStringLiteral("_"),
+                              QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+        {
+            QApplication::installTranslator(&qtTranslator);
+        }
     }
 
     // version.json is the single source of truth for these.
@@ -74,6 +84,10 @@ int main(int argc, char* argv[])
     DBG_APP(QStringLiteral("Kernel             : ") + QSysInfo::kernelVersion());
     DBG_APP(QStringLiteral("CPU arch           : ") + QSysInfo::currentCpuArchitecture());
     DBG_APP(QStringLiteral("Locale             : ") + QLocale::system().name());
+    DBG_APP(QStringLiteral("Translation        : ")
+            + (translated == true ? translator.language() : QStringLiteral("none, so English")));
+    DBG_APP(QStringLiteral("Qt's translation   : ")
+            + (qtTranslator.filePath().isEmpty() == true ? QStringLiteral("none") : qtTranslator.filePath()));
     DBG_APP(QStringLiteral("Config dir         : ") + AppConfig::configDir());
     DBG_APP(QStringLiteral("Verbose output     : ")
             + (VerboseLog::launchOption() == true ? QStringLiteral("on (--verbose)")

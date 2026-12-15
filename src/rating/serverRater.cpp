@@ -572,6 +572,7 @@ QString ServerRater::placeName(const QString& countryCode, const QString& city)
 {
     if (countryCode.isEmpty() == true)
     {
+        //: Completes "Connecting to %1…" and similar sentences.
         return tr("every server");
     }
     const QString country = GeoUtils::countryCodeToName(countryCode);
@@ -579,6 +580,7 @@ QString ServerRater::placeName(const QString& countryCode, const QString& city)
     {
         return country;
     }
+    //: A city and its country, e.g. "Chicago, Illinois, United States".
     return tr("%1, %2").arg(GeoUtils::cityWithRegion(countryCode, city), country);
 }
 
