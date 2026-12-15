@@ -25,6 +25,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QTableWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
@@ -60,6 +61,8 @@ constexpr int HEADER_TEXT_ROOM = 38;
 constexpr int HEADER_TEXT_V_ROOM = 25;
 // Between the servers summary and the Measure buttons beside it.
 constexpr int MEASURE_BUTTON_SPACING = 8;
+// How often "measured ... ago" is brought up to date.
+constexpr int AGE_REFRESH_MS = 1000;
 
 // The table's columns, in order.
 enum Column : int
@@ -320,6 +323,12 @@ ServerPropertiesDialog::ServerPropertiesDialog(VpnManager* manager, const QStrin
     addInfoRow(card, cardLayout, tr("Connection"), connectedServer.isEmpty() == true
                                                        ? tr("Not connected here")
                                                        : tr("Connected to %1").arg(connectedServer));
+    m_latencyMeasured = addInfoRow(card, cardLayout, tr("Latency Measured"), QString());
+    m_downloadMeasured = addInfoRow(card, cardLayout, tr("Download Speed Measured"), QString());
+    showMeasuredTimes();
+    QTimer* ageTimer = new QTimer(this);
+    connect(ageTimer, &QTimer::timeout, this, &ServerPropertiesDialog::showMeasuredTimes);
+    ageTimer->start(AGE_REFRESH_MS);
 
     //  Servers
     addSectionHeader(this, layout, tr("Servers"));
@@ -377,6 +386,7 @@ ServerPropertiesDialog::ServerPropertiesDialog(VpnManager* manager, const QStrin
     // New results fill in the Latency and Download columns.
     connect(&RatingStore::instance(), &RatingStore::changed, this, [this]()
     {
+        showMeasuredTimes();
         if (ServerListCache::instance().hasServers() == true)
         {
             showServers(true);
@@ -467,6 +477,25 @@ QString ServerPropertiesDialog::connectedServerHere() const
         && (m_city.isEmpty() == true
             || StatusMonitor::parseCityFromServer(status).compare(m_city, Qt::CaseInsensitive) == 0);
     return here == true ? StatusMonitor::parseServerName(status) : QString();
+}
+
+void ServerPropertiesDialog::showMeasuredTimes() const
+{
+    const RatingStore& store = RatingStore::instance();
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    const auto show = [&now](QLabel* label, const std::optional<RatingStore::Reading>& reading)
+    {
+        if (reading.has_value() == false)
+        {
+            label->setText(tr("Not measured"));
+            label->setToolTip(QString());
+            return;
+        }
+        label->setText(RelativeTime::describe(reading->measuredAt, now));
+        label->setToolTip(RelativeTime::exact(reading->measuredAt));
+    };
+    show(m_latencyMeasured, store.latencyAt(m_countryCode, m_city));
+    show(m_downloadMeasured, store.downloadAt(m_countryCode, m_city));
 }
 
 void ServerPropertiesDialog::showServers(const bool ok)
