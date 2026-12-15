@@ -99,6 +99,9 @@ public:
     bool verboseLogging() const;
     // Share of the width (0-1) the Countries list takes in the split view.
     double splitViewCountriesRatio() const;
+    // Width in pixels of the country index beside the Countries list, as the
+    // user dragged it; COUNTRY_INDEX_FIT for as wide as its longest name.
+    int countryIndexWidth() const;
 
     void setAutoConnect(bool value);
     void setAutoConnectServer(const QString& value);
@@ -127,12 +130,15 @@ public:
     void setVerboseLogging(bool value);
     // Clamped to [SPLIT_RATIO_MIN, SPLIT_RATIO_MAX].
     void setSplitViewCountriesRatio(double value);
+    // Anything below 0 is COUNTRY_INDEX_FIT.
+    void setCountryIndexWidth(int value);
 
     // The Countries list takes at most a third of the width, which is also
     // where it starts.
     static constexpr double SPLIT_RATIO_MIN     = 0.2;
     static constexpr double SPLIT_RATIO_MAX     = 1.0 / 3.0;
     static constexpr double SPLIT_RATIO_DEFAULT = SPLIT_RATIO_MAX;
+    static constexpr int COUNTRY_INDEX_FIT = 0;
 
     // statusCheckSeconds() for StatusCheck::Off: no background checks.
     static constexpr int STATUS_CHECK_NEVER = 0;
@@ -160,6 +166,7 @@ private:
     bool m_startHidden = false;
     bool m_closeToTray = true;
     double m_splitViewCountriesRatio = SPLIT_RATIO_DEFAULT;
+    int m_countryIndexWidth = COUNTRY_INDEX_FIT;
     Theme m_theme = Theme::System;
     GlobeAnimation m_globeAnimation = GlobeAnimation::Auto;
     bool m_globePauseWhenUnfocused = false;

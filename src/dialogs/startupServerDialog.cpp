@@ -13,7 +13,7 @@ namespace
 {
 constexpr int DIALOG_WIDTH      = 820;
 constexpr int DIALOG_HEIGHT     = 640;
-// Wide enough that the Countries list keeps its two panes side by side.
+// Wide enough for the list's latency and download speed beside the names.
 constexpr int DIALOG_MIN_WIDTH  = 640;
 constexpr int DIALOG_MIN_HEIGHT = 480;
 // The list brings its own 16 px margins; the text above it and the buttons
@@ -74,8 +74,7 @@ StartupServerDialog::StartupServerDialog(VpnManager* manager, const QString& ser
     buttons->addWidget(cancelButton);
     layout->addLayout(buttons);
 
-    // Once the dialog is up: until then the list is too narrow for its two
-    // panes, and would select the location in its one-column layout instead.
+    // Once the dialog is up, so the list scrolls to the location at its own height.
     const AppConfig::ServerLocation location = AppConfig::autoConnectServerLocation(serverKey);
     QTimer::singleShot(0, countries, [countries, location]()
     {

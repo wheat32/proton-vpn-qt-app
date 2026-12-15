@@ -172,11 +172,6 @@ QListWidget#locationPickerList QWidget[hovered="true"] {
     background-color: rgba(109, 74, 255, 60);
 }
 
-/*  Countries page: the "Fastest server" row at the top of a city list  */
-QWidget#cityRow[fastest="true"] {
-    background-color: rgba(109, 74, 255, 40);
-}
-
 QLabel#locationPickerItemLabel {
     color: #1a1a2e;
     font-size: 13px;
@@ -334,54 +329,6 @@ QToolButton#starButton:hover {
     border-radius: 3px;
 }
 
-QListWidget#serverList {
-    background-color: #ffffff;
-    border: 1px solid #c8c8d8;
-    border-radius: 6px;
-    outline: none;
-}
-QListWidget#serverList::item {
-    padding: 8px 12px;
-    border-bottom: 1px solid #e8e8f0;
-}
-QListWidget#serverList::item:selected {
-    background-color: #d8ccff;
-    color: #1a1a2e;
-}
-QListWidget#serverList::item:hover {
-    background-color: #ececf8;
-}
-
-QLabel#listHeader {
-    font-size: 12px;
-    font-weight: bold;
-    color: #5a5a7a;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    padding: 4px 0;
-}
-
-/*  The header of the Countries page's city columns, which sorts by a column
-    when it is clicked (see CountriesPage::updateCityColumns()).  */
-QWidget#cityColumnsHeader {
-    background-color: transparent;
-    border-bottom: 1px solid #c8c8d8;
-}
-QPushButton#columnHeader {
-    background-color: transparent;
-    border: none;
-    color: #5a5a7a;
-    font-weight: bold;
-    padding: 6px 12px;
-    text-align: left;
-}
-QPushButton#columnHeader[numeric="true"] {
-    text-align: right;
-}
-QPushButton#columnHeader:hover {
-    color: #1a1a2e;
-}
-
 QWidget#infoCard {
     background-color: #ffffff;
     border-radius: 8px;
@@ -416,19 +363,6 @@ QFrame#divider {
 QSplitter::handle {
     background-color: #c8c8d8;
     width: 1px;
-}
-
-QToolButton#accordionHeader {
-    background-color: #f0f0f5;
-    border: none;
-    border-bottom: 1px solid #e0e0ec;
-    color: #1a1a2e;
-    text-align: left;
-    padding: 0 12px;
-    font-size: 13px;
-}
-QToolButton#accordionHeader:hover {
-    background-color: #e4e4f0;
 }
 
 /* QScrollArea's internal viewport widget doesn't inherit the app's palette
@@ -541,15 +475,6 @@ QPushButton#toastCloseBtn {
 }
 QPushButton#toastCloseBtn:hover {
     color: #1a4030;
-}
-
-QLabel#upgradeLabel {
-    color: #5a5a7a;
-    font-size: 9pt;
-    padding: 4px 0px;
-}
-QLabel#upgradeLabel a {
-    color: #6d4aff;
 }
 
 /*  Plus Members Only divider (VPN settings tab)  */
@@ -839,12 +764,31 @@ QLabel#infoKey[disabled="true"]      { color: #9a9aa6; }
 
 /*  Accent rows: "Fastest server" entries and picker actions  */
 QLabel#locationPickerItemLabel[fastest="true"] { color: #6d4aff; }
-QLabel#cityLabel[fastest="true"] { color: #6d4aff; background-color: transparent; }
 QLabel#locationPickerItemLabel[action="true"] { color: #6a6a78; }
 
-/*  Account plan value  */
-QLabel#infoValue[plan="free"] { color: #6a6a78; font-weight: normal; }
-QLabel#infoValue[plan="plus"] { color: #6d4aff; font-weight: bold; }
+/*  Account page: the account name, its plan as a pill, the plan's
+    heading, and what the plan gives  */
+QWidget#accountAvatar,
+QWidget#featureList { background-color: transparent; }
+QLabel#accountName {
+    color: #1a1a2e;
+    font-size: 17px;
+    font-weight: bold;
+}
+QLabel#planBadge {
+    border-radius: 9px;
+    padding: 2px 10px;
+    font-size: 11px;
+    font-weight: bold;
+}
+QLabel#planBadge[plan="plus"] { background-color: #6d4aff; color: white; }
+QLabel#planBadge[plan="free"] { background-color: #e4e4ee; color: #4a4a6a; }
+QLabel#planTitle {
+    color: #1a1a2e;
+    font-size: 15px;
+    font-weight: bold;
+}
+QLabel#featureText { color: #1a1a2e; }
 
 /*  ==========================================================================
     VPN page background globe
@@ -915,6 +859,60 @@ VpnPage QLabel#signOutHintLabel {
 }
 
 /*  ==========================================================================
+    Countries page
+    ========================================================================== */
+
+/*  The list of countries and their cities (LocationList). LocationDelegate
+    draws its rows, so only the frame is styled here.  */
+QTreeView#locationList,
+QListView#countryIndex {
+    background-color: #ffffff;
+    border: 1px solid #c8c8d8;
+    border-radius: 8px;
+    outline: none;
+    padding: 4px 0;
+}
+
+/*  The filters: outlined pills, filled while on. See style.qss for the
+    min-height.  */
+QPushButton#filterChip {
+    background-color: transparent;
+    color: #5a5a7a;
+    border: 1px solid #c8c8d8;
+    border-radius: 12px;
+    padding: 3px 12px;
+    min-height: 16px;
+    font-size: 12px;
+}
+QPushButton#filterChip:hover {
+    border-color: #6d4aff;
+    color: #1a1a2e;
+}
+QPushButton#filterChip:checked {
+    background-color: #6d4aff;
+    border-color: #6d4aff;
+    color: white;
+}
+QPushButton#filterChip:checked:hover {
+    background-color: #7d5aff;
+}
+
+QToolButton#refreshButton {
+    background-color: transparent;
+    color: #5a5a7a;
+    border: 1px solid #c8c8d8;
+    border-radius: 6px;
+    font-size: 15px;
+}
+QToolButton#refreshButton:hover {
+    background-color: #ececf8;
+    color: #1a1a2e;
+}
+QToolButton#refreshButton:disabled {
+    color: #aaaabb;
+}
+
+/*  ==========================================================================
     Countries page beside the home page (the split view)
     ========================================================================== */
 
@@ -927,46 +925,8 @@ CountriesPage[splitView="true"] QLabel#sectionTitle {
     letter-spacing: 1.5px;
     text-transform: uppercase;
 }
-CountriesPage[splitView="true"] QListWidget#serverList,
-CountriesPage[splitView="true"] QScrollArea#countriesAccordion {
+CountriesPage[splitView="true"] QTreeView#locationList {
     background-color: #ffffff;
-    border: 1px solid #c8c8d8;
-    border-radius: 8px;
-}
-/*  The card's color rather than transparent, which leaves the header to the
-    Qt style's own button fill.  */
-CountriesPage[splitView="true"] QToolButton#accordionHeader {
-    background-color: #ffffff;
-}
-CountriesPage[splitView="true"] QToolButton#accordionHeader:hover {
-    background-color: #e4e4f0;
-}
-
-/*  Its countries are a grid of cards, each a flag over its name (see
-    CountriesPage::updateCountriesListMode()). The list itself is only the
-    space the cards sit in.  */
-QListWidget#countryGrid {
-    background-color: transparent;
-    border: none;
-    outline: none;
-    font-size: 12px;
-}
-QListWidget#countryGrid::item {
-    margin: 4px;
-    padding: 10px 6px 6px 6px;
-    color: #1a1a2e;
-    background-color: #ffffff;
-    border: 1px solid #c8c8d8;
-    border-radius: 8px;
-}
-QListWidget#countryGrid::item:hover {
-    background-color: #ececf8;
-    border-color: #6d4aff;
-}
-QListWidget#countryGrid::item:selected {
-    background-color: #d8ccff;
-    border-color: #6d4aff;
-    color: #1a1a2e;
 }
 
 /*  ==========================================================================

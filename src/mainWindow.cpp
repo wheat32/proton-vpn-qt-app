@@ -318,6 +318,8 @@ MainWindow::MainWindow(QWidget* parent)
             m_vpnPage, &VpnPage::setFavoritesDropdownVisible);
     connect(m_settingsPage, &SettingsPage::favoritesEnabledChanged,
             m_vpnPage, &VpnPage::setFavoritesEnabled);
+    connect(m_settingsPage, &SettingsPage::favoritesEnabledChanged,
+            m_countriesPage, &CountriesPage::updateFavorites);
     connect(m_settingsPage, &SettingsPage::favoritesCleared,
             m_vpnPage, &VpnPage::refreshFavoritesPicker);
 

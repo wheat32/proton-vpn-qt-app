@@ -235,6 +235,8 @@ void AppConfig::load()
     m_splitViewCountriesRatio = std::clamp(
         obj.value(QStringLiteral("split_view_countries_ratio")).toDouble(SPLIT_RATIO_DEFAULT),
         SPLIT_RATIO_MIN, SPLIT_RATIO_MAX);
+    m_countryIndexWidth = std::max(COUNTRY_INDEX_FIT,
+                                   obj.value(QStringLiteral("country_index_width")).toInt(COUNTRY_INDEX_FIT));
 
     m_globePauseWhenUnfocused = obj.value(QStringLiteral("globe_pause_when_unfocused")).toBool(false);
     m_globeAnimation = globeAnimationFromName(obj.value(QStringLiteral("globe_animation")).toString());
@@ -279,6 +281,7 @@ void AppConfig::logLoadedConfig() const
     DBG_SETTINGS(QStringLiteral("  log_to_file              = ") + boolText(m_logToFile));
     DBG_SETTINGS(QStringLiteral("  verbose_logging          = ") + boolText(m_verboseLogging));
     DBG_SETTINGS(QStringLiteral("  split_view_countries_ratio = ") + QString::number(m_splitViewCountriesRatio));
+    DBG_SETTINGS(QStringLiteral("  country_index_width      = ") + QString::number(m_countryIndexWidth));
     DBG_SETTINGS(QStringLiteral("  theme                    = ") + themeName(m_theme));
     DBG_SETTINGS(QStringLiteral("  globe_animation          = ") + globeAnimationName(m_globeAnimation));
     DBG_SETTINGS(QStringLiteral("  status_check             = ") + statusCheckName(m_statusCheck));
@@ -315,6 +318,7 @@ bool AppConfig::save() const
     obj[QStringLiteral("log_to_file")] = m_logToFile;
     obj[QStringLiteral("verbose_logging")] = m_verboseLogging;
     obj[QStringLiteral("split_view_countries_ratio")] = m_splitViewCountriesRatio;
+    obj[QStringLiteral("country_index_width")] = m_countryIndexWidth;
     obj[QStringLiteral("globe_animation")] = globeAnimationName(m_globeAnimation);
     obj[QStringLiteral("status_check")] = statusCheckName(m_statusCheck);
     obj[QStringLiteral("measure_latency_at_startup")] = m_measureLatencyAtStartup;
@@ -407,6 +411,17 @@ void AppConfig::setSplitViewCountriesRatio(const double value)
     if (qFuzzyCompare(m_splitViewCountriesRatio, clamped)) return;
     DBG_SETTINGS(QStringLiteral("Setting changed: split_view_countries_ratio = ") + QString::number(clamped));
     m_splitViewCountriesRatio = clamped;
+    (void)save();
+}
+
+int AppConfig::countryIndexWidth() const { return m_countryIndexWidth; }
+
+void AppConfig::setCountryIndexWidth(const int value)
+{
+    const int width = std::max(COUNTRY_INDEX_FIT, value);
+    if (m_countryIndexWidth == width) return;
+    DBG_SETTINGS(QStringLiteral("Setting changed: country_index_width = ") + QString::number(width));
+    m_countryIndexWidth = width;
     (void)save();
 }
 
@@ -645,6 +660,7 @@ void AppConfig::resetToDefaults()
     m_logToFile              = false;
     m_verboseLogging         = false;
     m_splitViewCountriesRatio = SPLIT_RATIO_DEFAULT;
+    m_countryIndexWidth       = COUNTRY_INDEX_FIT;
     m_globeAnimation          = GlobeAnimation::Auto;
     m_globePauseWhenUnfocused = false;
     m_statusCheck             = StatusCheck::Balanced;

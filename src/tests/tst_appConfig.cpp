@@ -9,6 +9,11 @@
 // We use QStandardPaths::setTestModeEnabled(true) to redirect file I/O to a
 // throwaway location so we never touch the real ~/.config/ProtonVPN-Qt/.
 
+namespace
+{
+constexpr int DRAGGED_INDEX_WIDTH = 240;
+} // namespace
+
 class TstAppConfig : public QObject
 {
     Q_OBJECT
@@ -265,6 +270,19 @@ private slots:
     {
         QVERIFY(qFuzzyCompare(AppConfig::SPLIT_RATIO_MAX * 3.0, 1.0));
         QVERIFY(AppConfig::SPLIT_RATIO_DEFAULT <= AppConfig::SPLIT_RATIO_MAX);
+    }
+
+    void defaults_countryIndexWidthFits()
+    {
+        QCOMPARE(AppConfig::instance().countryIndexWidth(), AppConfig::COUNTRY_INDEX_FIT);
+    }
+
+    void setCountryIndexWidth_storesValueAndNegativeFits()
+    {
+        AppConfig::instance().setCountryIndexWidth(DRAGGED_INDEX_WIDTH);
+        QCOMPARE(AppConfig::instance().countryIndexWidth(), DRAGGED_INDEX_WIDTH);
+        AppConfig::instance().setCountryIndexWidth(-DRAGGED_INDEX_WIDTH);
+        QCOMPARE(AppConfig::instance().countryIndexWidth(), AppConfig::COUNTRY_INDEX_FIT);
     }
 
     //  Main page: countries and quick settings

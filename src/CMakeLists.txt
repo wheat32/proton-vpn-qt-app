@@ -113,7 +113,12 @@ set(SOURCES
         widgets/globeAnimationCombo.h
         widgets/globeAnimationCombo.cpp
         widgets/gripSplitter.h
-        widgets/headerListWidget.h
+        widgets/locationList.h
+        widgets/locationList.cpp
+        widgets/locationPainting.h
+        widgets/locationPainting.cpp
+        widgets/countryIndex.h
+        widgets/countryIndex.cpp
         widgets/hintBubble.h
         widgets/hintBubble.cpp
         widgets/pickerBase.h
@@ -147,6 +152,7 @@ set(SOURCES
         pages/vpnPage.cpp
         pages/countriesPage.h
         pages/countriesPage.cpp
+        pages/locationCatalog.h
         pages/accountPage.h
         pages/accountPage.cpp
         pages/settingsPage.h

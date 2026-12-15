@@ -338,6 +338,16 @@ add_qt_test(tst_locationSort
     ../rating/locationSort.h
 )
 
+#  LocationCatalog (header-only): what the Countries page lists
+add_qt_test(tst_locationCatalog
+    tst_locationCatalog.cpp
+    ../pages/locationCatalog.h
+    ../cli/serverFilters.h
+    ../cli/serverList.h
+    ../rating/locationSort.h
+    ../uiHelpers.h
+)
+
 #  RatingFormat and ProbeSettings (header-only)
 add_qt_test(tst_ratingFormat
     tst_ratingFormat.cpp
