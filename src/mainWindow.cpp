@@ -497,16 +497,22 @@ MainWindow::MainWindow(QWidget* parent)
 #endif
 
                 // Startup latency measurement and auto-connect, decided by the
-                // first state the app learns: go ahead if that is Disconnected;
-                // otherwise (the VPN was already up when the app started, or
-                // the user got there first) there is nothing to do. Either way
-                // the flags are spent here - left set, they would fire on the
-                // next disconnect, including one the user asked for.
+                // first state the app learns. Disconnected: measure, then
+                // auto-connect. Connected (the VPN was already up when the app
+                // started): measure all the same, which disconnects and connects
+                // again. Anything else: nothing to do. Either way the flags are
+                // spent here - left set, they would fire on the next disconnect,
+                // including one the user asked for.
                 if ((m_startupAutoConnectPending == true || m_startupMeasurePending == true)
                     && state != VpnState::Unknown)
                 {
                     const bool autoConnect = std::exchange(m_startupAutoConnectPending, false);
                     const bool measure = std::exchange(m_startupMeasurePending, false);
+                    if (state == VpnState::Connected && measure == true)
+                    {
+                        measureLatencyWhileConnected();
+                        return;
+                    }
                     if (state != VpnState::Disconnected) return;
                     const auto startAutoConnect = [this]()
                     {
@@ -529,7 +535,7 @@ MainWindow::MainWindow(QWidget* parent)
                             startAutoConnect();
                         }
                     }, Qt::SingleShotConnection);
-                    rater->measure(ServerRater::Kind::Latency, QString(), QString());
+                    measureAtStartup();
                 }
             });
 
@@ -1145,6 +1151,56 @@ void MainWindow::updateTrayTooltipAndAction(const VpnState state) const
 
 // Sends a desktop notification on meaningful state transitions, skipping
 // repeats of a state that was already announced.
+// The measurement disconnects and then connects again to the same place, except
+// on the free plan, where the CLI turns down a server by name and it is a plain
+// connect. So the plan has to be known first: at startup its read is often
+// still under way when the first status arrives.
+void MainWindow::measureLatencyWhileConnected()
+{
+    if (m_manager->accountType() == AccountType::Unknown)
+    {
+        if (m_manager->readingSettings() == false)
+        {
+            DBG_APP(QStringLiteral("Skipping the startup latency measurement: the plan is not known, so the VPN "
+                                   "might not connect again after it."));
+            return;
+        }
+        connect(m_manager, &VpnManager::settingsReady, this, &MainWindow::measureLatencyWhileConnected,
+                Qt::SingleShotConnection);
+        return;
+    }
+    // Waiting for the plan gave the user time to change something.
+    if (m_manager->currentState() != VpnState::Connected || m_manager->serverRater()->busy() == true) return;
+    DBG_APP(QStringLiteral("The VPN was already connected at startup: disconnecting it to measure latency."));
+    measureAtStartup();
+}
+
+void MainWindow::measureAtStartup()
+{
+    ServerRater* rater = m_manager->serverRater();
+    if (rater->busy() == true) return;
+    // Holds the connections below for as long as this run lasts.
+    QObject* run = new QObject(this);
+    connect(rater, &ServerRater::stageChanged, run, [this](const QString& stage)
+    {
+        m_vpnPage->showMeasurement(stage);
+    });
+    connect(m_vpnPage, &VpnPage::cancelMeasurementRequested, run, [rater]()
+    {
+        rater->cancel();
+    });
+    connect(rater, &ServerRater::finished, run, [this, run](bool, const QString& message)
+    {
+        m_vpnPage->hideMeasurement();
+        if (message.isEmpty() == false)
+        {
+            DBG_APP(QStringLiteral("Startup latency measurement: ") + message);
+        }
+        run->deleteLater();
+    });
+    rater->measure(ServerRater::Kind::Latency, QString(), QString());
+}
+
 void MainWindow::notifyStateTransition(const VpnState state)
 {
     // The connects and disconnects of a measurement, which shows its own progress.

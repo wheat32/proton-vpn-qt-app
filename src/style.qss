@@ -851,6 +851,14 @@ VpnPage QLabel#infoLabel {
 QLabel#infoLabel[empty="true"] {
     background-color: transparent;
 }
+/*  A startup latency measurement's progress, under the status.  */
+VpnPage QWidget#measureProgress {
+    background-color: rgba(26, 26, 46, 0.72);
+    border-radius: 8px;
+}
+QLabel#measureSpinner { color: #7B61FF; font-size: 16px; }
+QLabel#measureTitle   { color: #eaeaea; font-size: 12px; font-weight: bold; }
+QLabel#measureStage   { color: #9999bb; font-size: 12px; }
 /*  The error box and the sign-out hint below it, in the colors their tints
     give over the plain window but nearly opaque: tinted only lightly, they
     let the globe's land show through their text and links.  */

@@ -1057,9 +1057,11 @@ void VpnManager::applyConfigValue(const QString& key, const QString& value)
 
 void VpnManager::fetchSettings()
 {
+    ++m_settingsReads;
     runCommand({QStringLiteral("config"), QStringLiteral("list")},
                [this](const int exitCode, const QString& out, const QString& err)
     {
+        --m_settingsReads;
         QMap<QString, QString> settings = CliSettings::parseConfigList(out);
         const bool answered = exitCode == 0 && settings.isEmpty() == false;
         if (answered == true)

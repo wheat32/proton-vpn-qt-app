@@ -1,6 +1,6 @@
 {
     "app_version": "1.15.0",
-    "prerelease_version": "rc.1",
+    "prerelease_version": "",
     "cli_version_tested_min": "1.0.0",
     "cli_version_tested_max": "1.1.2"
 }

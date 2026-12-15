@@ -550,8 +550,9 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
             auto [row, rl] = makeSettingRow(startupCard,
                                             tr("Measure Latency at Startup"),
                                             tr("Measure how quickly every server answers each time the app "
-                                               "starts, with the VPN off. Auto-connect waits for it, which "
-                                               "takes a few seconds. Skipped when the VPN is already connected."));
+                                               "starts. It needs the VPN off, so auto-connect waits for it, and "
+                                               "a VPN that is already connected is disconnected for a few "
+                                               "seconds and then connected again."));
             ToggleWithStatus* toggle = new ToggleWithStatus(row);
             toggle->setOn(AppConfig::instance().measureLatencyAtStartup(), false);
             connect(toggle, &ToggleWithStatus::toggled, this, [](const bool on)

@@ -96,6 +96,8 @@ public:
     {
         return m_accountTypePreview != AccountType::Unknown ? m_accountTypePreview : m_accountType;
     }
+    // Whether a `config list` read is under way; each ends with settingsReady().
+    [[nodiscard]] bool readingSettings() const { return m_settingsReads > 0; }
     // Shows the UI as it is for `type` whatever plan the account has, or by
     // the account's own plan again with AccountType::Unknown. Only the UI
     // changes: the CLI still goes by the real plan. For the Debug page.
@@ -159,6 +161,7 @@ private:
     // sign in" while nobody is signed in is expected, not an expired session.
     bool        m_signedIn      = false;
     AccountType m_accountType   = AccountType::Unknown;        // the account's own plan
+    int         m_settingsReads = 0;                           // `config list` reads under way
     AccountType m_accountTypePreview = AccountType::Unknown;   // see previewAccountType()
     QString     m_connectedServer;       // last server string seen while Connected
     QString     m_lastConnectCountry;    // country arg last passed to connectVpn()

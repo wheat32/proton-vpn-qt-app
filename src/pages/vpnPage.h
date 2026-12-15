@@ -233,12 +233,18 @@ public:
     // Returns true while the natpmpc keep-alive loop is running (port forwarding active).
     bool isPortForwardingActive() const { return m_natPmpManager != nullptr && m_natPmpManager->isRunning(); }
     NatPmpManager* natPmpManager() const { return m_natPmpManager; }
+    // A startup latency measurement's progress under the status: `stage` is
+    // what it is doing now. Shown until hideMeasurement().
+    void showMeasurement(const QString& stage);
+    void hideMeasurement();
 
 signals:
     void connectRequested(const QString& country, const QString& city);
     void disconnectRequested();
     // Reconnect was chosen from the power button's right-click menu.
     void reconnectRequested();
+    // Cancel was clicked on the measurement's progress (see showMeasurement()).
+    void cancelMeasurementRequested();
     void signOutRequested();
     void changeCountryRequested();
 
@@ -264,6 +270,14 @@ private:
     QLabel*         m_signOutHintLabel;
     QPushButton*    m_errorDetailsBtn;
     QLabel*         m_timerLabel;
+    // A startup latency measurement's progress, under the status.
+    QWidget*        m_measureRow = nullptr;
+    QLabel*         m_measureSpinner = nullptr;
+    QLabel*         m_measureTitle = nullptr;
+    QLabel*         m_measureStage = nullptr;
+    QPushButton*    m_measureCancel = nullptr;
+    QTimer*         m_measureSpinnerTimer = nullptr;
+    int             m_measureSpinnerFrame = 0;
     LocationPicker* m_locationPicker;
     RecentPicker*     m_recentPicker     = nullptr;
     FavoritesPicker*  m_favoritesPicker  = nullptr;
