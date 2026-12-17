@@ -2,8 +2,10 @@
 
 // signinTestUtils.h
 // Shared by the sign-in flow tests: the CLI's output exactly as it reaches the
-// app (standard output and error, with no terminal), and effects written out
-// as text, so that a whole conversation compares, and fails, readably.
+// app (standard output and error, with no terminal; the app has given the CLI
+// a terminal for its input since CLI 1.2.0 support, see the TERMINAL_ ones),
+// and effects written out as text, so that a whole conversation compares, and
+// fails, readably.
 
 #include <QStringList>
 #include "cli/signin/signinFlow.h"
@@ -93,6 +95,31 @@ inline const QString WRONG_PASSWORD_MESSAGE = QStringLiteral(
 inline const QString ALREADY_SIGNED_IN_MESSAGE = QStringLiteral(
     "Already signed in, please sign out first before changing accounts.");
 
+// With a terminal for input, as the app runs the CLI: getpass() controls the
+// echo itself, so there is no warning, and ends the hidden answer's line.
+inline const QString TERMINAL_PASSWORD_PROMPT = QStringLiteral("Password: ");
+inline const QString TERMINAL_LINE_END        = QStringLiteral("\n");
+
+// CLI 1.2.0 and newer: a human verification. click.echo() of the request
+// (the link indented, between blank lines), then click.prompt() on stdout.
+inline const QString VERIFICATION_LINK   = QStringLiteral("https://verify.proton.me/?methods=captcha&token=a1b2c3");
+inline const QString VERIFICATION_LINK_2 = QStringLiteral("https://verify.proton.me/?methods=captcha&token=d4e5f6");
+inline QString verificationRequest(const QString& link)
+{
+    return QStringLiteral("To sign in, complete the verification in your browser:\n\n  ") + link + QStringLiteral("\n\n");
+}
+inline const QString VERIFICATION_PROMPT = QStringLiteral("Press Enter once you've completed it: ");
+inline const QString VERIFICATION_FAILED = QStringLiteral("Error: Human verification failed. Please try again.\n");
+inline const QString VERIFICATION_FAILED_MESSAGE = QStringLiteral("Human verification failed. Please try again.");
+// The CLI's error when its input is not a terminal, and what the app says instead.
+inline const QString NOT_INTERACTIVE = QStringLiteral(
+    "Error: To sign in, complete the verification in your browser. Run this command in an interactive terminal.\n");
+inline const QString NOT_INTERACTIVE_MESSAGE = QStringLiteral(
+    "Proton asks you to complete a verification in your browser, which the app could not show. "
+    "Sign in with \"protonvpn signin\" in a terminal instead.");
+inline const QString VERIFICATION_NOT_COMPLETED_MESSAGE = QStringLiteral(
+    "The verification was not completed. Complete it in your browser, then select Continue.");
+
 // Effects as text
 // "start signin alice", "write hunter2\n", "show security key PIN: <error>",
 // "finish ok", "finish failed: <error>".
@@ -119,6 +146,12 @@ inline QString withMessage(const QString& line, const QString& message)
     return line + QStringLiteral(": ") + message;
 }
 
+// The human verification shown with its link.
+inline QString showVerification(const QString& link)
+{
+    return QStringLiteral("show human verification at ") + link;
+}
+
 inline QString describe(const SigninEffect& effect)
 {
     const QString message = effect.message.isEmpty() ? QString() : QStringLiteral(": ") + effect.message;
@@ -131,7 +164,8 @@ inline QString describe(const SigninEffect& effect)
             return QStringLiteral("write ") + QString(effect.text).replace(QLatin1Char('\n'), QStringLiteral("\\n"));
 
         case SigninEffect::Type::Prompt:
-            return QStringLiteral("show ") + signinPromptName(effect.prompt) + message;
+            return QStringLiteral("show ") + signinPromptName(effect.prompt)
+                   + (effect.link.isEmpty() ? QString() : QStringLiteral(" at ") + effect.link) + message;
 
         case SigninEffect::Type::Finish:
             return (effect.ok == true ? QStringLiteral("finish ok") : QStringLiteral("finish failed")) + message;

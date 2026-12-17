@@ -248,6 +248,20 @@ add_qt_test(tst_connectQueue
     ../cli/connectQueue.h
 )
 
+#  SigninTerminal (header-only; starts `sh` in place of the CLI)
+add_qt_test(tst_signinTerminal
+    tst_signinTerminal.cpp
+    ../cli/signinTerminal.h
+)
+
+#  appimage/fetch-cli-debs.py, the Standalone AppImage's package picker
+#  (Python's unittest, offline; skipped without a Python 3)
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME tst_fetchCliDebs
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tst_fetchCliDebs.py)
+endif()
+
 #  AppVersion (header-only; the real version.json is embedded for embedded(),
 #  and ReleaseVersion checks the update check can read its version)
 add_qt_test(tst_appVersion

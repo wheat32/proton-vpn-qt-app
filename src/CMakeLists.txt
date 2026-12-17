@@ -23,7 +23,14 @@ find_package(Qt6 COMPONENTS
         DBus
         REQUIRED)
 
-find_package(Qt6 COMPONENTS LinguistTools QUIET)
+# Without the Linguist tools the app is built in English only. The packages
+# pass -DREQUIRE_TRANSLATIONS=ON, so none can be built that way unnoticed.
+option(REQUIRE_TRANSLATIONS "Stop the build if the translations cannot be compiled" OFF)
+if(REQUIRE_TRANSLATIONS)
+    find_package(Qt6 COMPONENTS LinguistTools REQUIRED)
+else()
+    find_package(Qt6 COMPONENTS LinguistTools QUIET)
+endif()
 
 set(SOURCES
         main.cpp
@@ -54,6 +61,7 @@ set(SOURCES
         motionPreference.cpp
         jsonFile.h
         uiHelpers.h
+        browser.h
         vpnManager.h
         vpnManager.cpp
         dbus/vpnStatusAdaptor.h
@@ -191,9 +199,22 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 if(Qt6LinguistTools_FOUND)
+    # The app's languages, as codes (de, pt_BR), each with its i18n/proton_vpn_qt_<code>.ts: add one,
+    # then build the update_translations target to fill its file. "en" is the template of every string.
+    set(APP_LANGUAGES en)
+    set(APP_TS_FILES "")
+    foreach(language IN LISTS APP_LANGUAGES)
+        set(ts_file "${CMAKE_CURRENT_SOURCE_DIR}/i18n/proton_vpn_qt_${language}.ts")
+        # A new language's file starts out knowing its language: Qt would guess it from the file
+        # name, read "proton_vpn_qt_de.ts" as "qt_de", and lrelease would get the plural rules wrong.
+        if(NOT EXISTS "${ts_file}")
+            file(WRITE "${ts_file}" "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE TS>\n"
+                                    "<TS version=\"2.1\" language=\"${language}\" sourcelanguage=\"en\"/>\n")
+        endif()
+        list(APPEND APP_TS_FILES "${ts_file}")
+    endforeach()
     qt_add_translations(proton_vpn_qt
-            TS_FILES
-                i18n/proton_vpn_qt_en.ts
+            TS_FILES ${APP_TS_FILES}
             RESOURCE_PREFIX "/i18n"
             NO_GENERATE_PLURALS_TS_FILE
     )

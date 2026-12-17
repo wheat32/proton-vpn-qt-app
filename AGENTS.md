@@ -55,7 +55,8 @@ This transparently wraps commands with `flatpak-spawn --host` when inside a Flat
 | `cli/statusmonitor.h/cpp` | Background `protonvpn status` polling subprocess |
 | `cli/flatpakutils.h` | `buildHostCommand()` for Flatpak-safe subprocess spawning |
 | `cli/protonvpncli.cpp` | CLI command builder helpers |
-| `cli/signin/` | The `protonvpn signin` conversation, one `SigninFlow` per CLI version range (`SigninFlows::forCliVersion()` picks it); flows only read output and return effects, so they are unit-tested with the CLI's exact output |
+| `cli/signin/` | The `protonvpn signin` conversation, one `SigninFlow` per CLI version range (`SigninFlows::forCliVersion()` picks it); flows only read output and return effects, so they are unit-tested with the CLI's exact output. From CLI 1.2.0 that can include a human verification: a link to open in the browser, then Continue |
+| `cli/signinTerminal.h` | How `protonvpn signin` is started: its own session, and a pseudo-terminal of the app's as standard input (CLI 1.2.0+ only asks for a human verification on a terminal). The app reads that terminal too, since a shell launcher (the Standalone AppImage's) and flatpak-spawn's host side (every Flatpak command) make it the CLI's controlling terminal, and getpass() then prompts there |
 | `cli/cliVersion.h` | Reads the CLI version from the banner `protonvpn` prints without a command |
 | `cli/statusSnapshot.h` | Pure rules for what a `protonvpn status` poll changes (state, connected server, what is announced); `VpnManager::applyStatusFields()` only carries them out |
 | `cli/connectQueue.h` | Keeps connects in order: one CLI connect/disconnect at a time, the newest request wins, older waiting ones (startup auto-connect) are dropped |
@@ -79,7 +80,13 @@ This transparently wraps commands with `flatpak-spawn --host` when inside a Flat
 - **Releases**: the first push to `main` with a new full version builds and publishes a release tagged `v<full version>`; a non-empty `prerelease_version` makes it a GitHub pre-release that is not marked latest. The update check reads GitHub's releases list (`releaseFeed.h`): someone on a normal release is only offered normal releases, someone on a pre-release is offered anything newer, including the release it leads to
 - **Standalone AppImage bundles the latest CLI**: the Standalone AppImage must always ship the newest released Proton VPN CLI. It bundles exactly `cli_version_tested_max`, so when Proton releases a new CLI, support it in the app and raise `cli_version_tested_max` to it (never pin the bundle to an older CLI). Check that `build-appimage_standalone.sh` installs any new Python dependencies the CLI needs.
 - **Palette**: dark Proton-branded theme set in `main.cpp` (`bg #1a1a2e`, accent purple `#6d4aff`)
-- **Translations**: Qt Linguist, source file `i18n/proton_vpn_qt_en.ts`; UI strings use `tr()` or `QCoreApplication::translate()`
+- **Translations**: Qt Linguist. `i18n/proton_vpn_qt_en.ts` is the English template of every string the app shows (adding a language: `CONTRIBUTING.md`); when UI strings change, run the `update_translations` target so it stays complete. `main.cpp` loads the app's translation for the desktop's language, and Qt's own in the same language.
+  - Every string shown goes through `tr()` or `QCoreApplication::translate()`. Text kept in a table (a `constexpr` array, a static map) is marked `QT_TRANSLATE_NOOP("Context", "...")` and translated where it is shown, with the same context; without the marker `lupdate` never sees it.
+  - Whole sentences only: never build one from translated pieces (`tr("Failed to %1")` filled with a verb, `tr("a") + tr("b")`), and keep spaces and punctuation inside the translated text. Values go in with `%1` placeholders.
+  - Counts use plural forms, `tr("%n servers", nullptr, n)`, with n == 1 as its own string: the English template gets no plural forms (`NO_GENERATE_PLURALS_TS_FILE`), so English shows the `%n` text as written.
+  - Numbers, dates and times go through `QLocale` (`QLocale().toString(...)`, `%L1`), upper case through `QLocale().toUpper()`, and sorting of shown names through `QString::localeAwareCompare()`.
+  - A string a translator could misread (a date format, a phrase that completes another sentence, a lone word) gets a `//:` comment on the line before it.
+  - Size UI to the translated text, never to the English width.
 - **Language**: American English only: variable names, comments, and default/fallback text strings (e.g. `color` not `colour`, `canceled` not `cancelled`, `initialize` not `initialise`)
 - **No em dashes**: never write the em dash (U+2014, including the `\u2014` escape) in UI strings, code comments, or documentation. Use a comma, colon, semicolon, parentheses, or a separate sentence instead; in code comments a spaced hyphen (` - `) is also fine, matching the existing code. The one exception is a lone dash shown as an empty-value placeholder (e.g. the Account page's unknown plan).
 

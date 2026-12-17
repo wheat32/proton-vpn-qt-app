@@ -244,24 +244,6 @@ QDialogButtonBox {
     dialogbuttonbox-buttons-have-icons: 0;
 }
 
-/* Floating overlay variant – same look as secondaryButton but with a solid
-   page-color background so content scrolling underneath is hidden. */
-QPushButton#refreshOverlayButton {
-    background-color: #f0f0f5;
-    color: #5a5a7a;
-    border: 1px solid #c8c8d8;
-    border-radius: 6px;
-    padding: 4px 12px;
-}
-QPushButton#refreshOverlayButton:hover {
-    background-color: #e0e0ec;
-    color: #1a1a2e;
-}
-QPushButton#refreshOverlayButton:disabled {
-    color: #a0a0b8;
-    border-color: #d8d8e8;
-}
-
 QPushButton#leaveVpnOnButton {
     background-color: transparent;
     color: palette(window-text);
@@ -382,8 +364,9 @@ QScrollArea > QWidget > QWidget {
 QScrollBar:vertical {
     background: #ffffff;
     width: 8px;
-    border-radius: 4px;
 }
+/*  The groove square: a scroll bar paints all of itself, nothing shows
+    through it, so a rounded one left black corners. The handle is round.  */
 QScrollBar::handle:vertical {
     background: #b8b8cc;
     border-radius: 4px;
@@ -401,7 +384,6 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
 QScrollBar:horizontal {
     background: #ffffff;
     height: 8px;
-    border-radius: 4px;
 }
 QScrollBar::handle:horizontal {
     background: #b8b8cc;
@@ -477,22 +459,7 @@ QPushButton#toastCloseBtn:hover {
     color: #1a4030;
 }
 
-/*  Plus Members Only divider (VPN settings tab)  */
-QLabel#plusDividerLabel {
-    color: #6d4aff;
-    font-size: 9pt;
-    font-weight: bold;
-    background-color: transparent;
-}
-/*  Painted like QFrame#divider, for the same reason  */
-QFrame#plusDividerLine {
-    border: none;
-    border-top: 1px solid #f0f0f5;
-    border-bottom: 1px solid #f0f0f5;
-    background-color: #e8e8ef;
-}
-
-/*  App-tab section headers  */
+/*  Section headers (the Settings and Account pages)  */
 QLabel#appSectionHeader {
     color: #4a3a9a;
     font-size: 13px;
@@ -500,24 +467,6 @@ QLabel#appSectionHeader {
     letter-spacing: 1.5px;
     background-color: transparent;
 }
-QFrame#appSectionDivider {
-    color: #c8c8dc;
-    background-color: #c8c8dc;
-    max-height: 1px;
-    border: none;
-    margin: 8px 0px 0px 0px;
-}
-
-/*  About nav row (clickable settings-style row)  */
-QWidget#appNavRow:hover {
-    background-color: #e0e0ec;
-    border-radius: 8px;
-}
-/* Make child QWidgets transparent so the hover background shows through */
-QWidget#appNavRow QWidget {
-    background-color: transparent;
-}
-
 /*  Forwarded-port button group  */
 QLabel#portValueLabel {
     border: 1px solid palette(mid);
@@ -563,71 +512,6 @@ QFrame#drawerNotch {
 
 QFrame#drawerNotch:hover {
     background-color: #d0d0e8;
-}
-
-/*  Tabs (Settings page): Fusion has no built-in Breeze-like tab rendering,
-    so this is defined explicitly rather than left to the active QStyle. */
-QTabWidget::pane {
-    background-color: #f0f0f5;
-    border: 1px solid #c8c8d8;
-    border-radius: 6px;
-    border-top-left-radius: 0px;
-    border-top-right-radius: 0px;
-    top: -1px;
-}
-QTabWidget::tab-bar {
-    left: 0px;
-    alignment: left;
-}
-QTabBar::tab {
-    background-color: transparent;
-    color: #5a5a7a;
-    border: none;
-    padding: 6px 16px 5px 16px;
-}
-QTabBar::tab:selected {
-    background-color: #f0f0f5;
-    color: #1a1a2e;
-    font-weight: bold;
-    border: 1px solid #c8c8d8;
-    border-bottom: none;
-    border-top: 2px solid #6d4aff;
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
-    padding: 4px 15px 5px 15px;
-}
-QTabBar::tab:hover:!selected {
-    background-color: #dcdcec;
-    color: #1a1a2e;
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
-}
-
-/*  Settings page, wide layout: the section list beside the settings, and a
-    pane with all four corners round now that no tab bar meets it  */
-QPushButton#settingsNavButton {
-    background-color: transparent;
-    color: #5a5a7a;
-    border: none;
-    border-left: 2px solid transparent;
-    border-radius: 0px;
-    padding: 8px 14px;
-    text-align: left;
-}
-QPushButton#settingsNavButton:hover:!checked {
-    background-color: #dcdcec;
-    color: #1a1a2e;
-}
-QPushButton#settingsNavButton:checked {
-    background-color: #f0f0f5;
-    color: #1a1a2e;
-    font-weight: bold;
-    border-left: 2px solid #6d4aff;
-}
-QTabWidget#settingsTabs[wide="true"]::pane {
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
-    top: 0px;
 }
 
 /*  Menus (the tray menu, and the Settings page's right-click menu): drawn
@@ -769,7 +653,8 @@ QLabel#locationPickerItemLabel[action="true"] { color: #6a6a78; }
 /*  Account page: the account name, its plan as a pill, the plan's
     heading, and what the plan gives  */
 QWidget#accountAvatar,
-QWidget#featureList { background-color: transparent; }
+QWidget#featureList,
+QWidget#themePreview { background-color: transparent; }
 QLabel#accountName {
     color: #1a1a2e;
     font-size: 17px;
@@ -789,6 +674,177 @@ QLabel#planTitle {
     font-weight: bold;
 }
 QLabel#featureText { color: #1a1a2e; }
+
+/*  ==========================================================================
+    Settings page
+    ========================================================================== */
+
+/*  Its plain containers (rows, text columns and the like) let the cards they
+    sit on show: the QWidget rule at the top gives every widget the window's
+    color (see markContainers() in settingsPage.cpp).  */
+SettingsPage QWidget[container="true"] {
+    background-color: transparent;
+}
+SettingsPage QRadioButton {
+    background-color: transparent;
+}
+/*  A card's dividers are a plain line: the window-colored edges
+    QFrame#divider has elsewhere would show on the card.  */
+SettingsPage QWidget#infoCard QFrame#divider,
+AboutDialog QWidget#infoCard QFrame#divider {
+    border: none;
+    min-height: 1px;
+    max-height: 1px;
+    background-color: #e4e4ee;
+}
+/*  Setting names stand out from their descriptions.  */
+SettingsPage QLabel#infoKey { color: #2a2a40; }
+
+/*  The sections: a segmented control under the title or, in a wide window,
+    a list beside the settings  */
+QWidget#settingsNav[wide="false"] {
+    background-color: #ffffff;
+    border: 1px solid #c8c8d8;
+    border-radius: 8px;
+}
+QPushButton#settingsNavButton {
+    background-color: transparent;
+    color: #5a5a7a;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+}
+QPushButton#settingsNavButton:hover:!checked {
+    background-color: #e8e8f0;
+    color: #1a1a2e;
+}
+QWidget#settingsNav[wide="false"] QPushButton#settingsNavButton:checked {
+    background-color: #6d4aff;
+    color: white;
+    font-weight: bold;
+}
+QWidget#settingsNav[wide="true"] QPushButton#settingsNavButton {
+    padding: 8px 12px;
+    text-align: left;
+}
+QWidget#settingsNav[wide="true"] QPushButton#settingsNavButton:checked {
+    background-color: #e4e4ee;
+    color: #1a1a2e;
+    font-weight: bold;
+}
+
+/*  For a free account, the "VPN Plus" row over what only Plus members can
+    change, which unfolds it  */
+QWidget#plusDivider {
+    /* Not the window's color: it also sits in an open Advanced panel. */
+    background-color: transparent;
+    border: 1px dashed #c8c8d8;
+    border-radius: 8px;
+}
+QWidget#plusDivider:hover {
+    background-color: #e2e2ec;
+}
+
+/*  An Advanced section: one outlined panel with its header on top. Open,
+    a line parts the header from the settings inside, which sit on a shade
+    of their own, so they read as part of the section.  */
+QWidget#collapsibleSection {
+    border: 1px solid #c8c8d8;
+    border-radius: 8px;
+}
+QWidget#collapsibleSection[expanded="true"] {
+    background-color: #e9e9f1;
+}
+QWidget#collapsibleHeader {
+    border-radius: 7px;
+}
+QWidget#collapsibleHeader[expanded="true"] {
+    border-bottom: 1px solid #c8c8d8;
+    border-bottom-left-radius: 0px;
+    border-bottom-right-radius: 0px;
+}
+QWidget#collapsibleHeader:hover {
+    background-color: #e8e8f0;
+}
+QWidget#collapsibleHeader[expanded="true"]:hover {
+    background-color: #dedee9;
+}
+QLabel#collapsibleTitle {
+    color: #1a1a2e;
+    font-weight: bold;
+}
+
+/*  The theme tiles: a small picture of each theme above its name  */
+QPushButton#themeTile {
+    background-color: transparent;
+    border: 2px solid #c8c8d8;
+    border-radius: 10px;
+}
+QPushButton#themeTile:hover:!checked {
+    border-color: #9a9ab4;
+}
+QPushButton#themeTile:checked {
+    border-color: #6d4aff;
+}
+QLabel#themeTileLabel { color: #5a5a7a; }
+QLabel#themeTileLabel[selected="true"] {
+    color: #1a1a2e;
+    font-weight: bold;
+}
+
+/*  About: the app's name beside its logo  */
+QLabel#aboutName {
+    color: #1a1a2e;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+/*  ==========================================================================
+    About dialog
+    ========================================================================== */
+
+QLabel#aboutTitle {
+    color: #1a1a2e;
+    font-size: 20px;
+    font-weight: bold;
+}
+QLabel#versionPill {
+    color: #5a3de0;
+    border: 1px solid #6d4aff;
+    border-radius: 11px;
+    padding: 3px 12px;
+    font-weight: bold;
+}
+/*  The installed CLI when the app was not tested with it  */
+QLabel#infoValue[status="newer"],
+QLabel#cliWarning[status="newer"] { color: #b45309; }
+QLabel#infoValue[status="older"],
+QLabel#cliWarning[status="older"] { color: #dc2626; }
+/*  A row that opens a page in the browser; round where it meets the card's
+    corners, so its hover color stays inside them  */
+QPushButton#linkRow {
+    background-color: transparent;
+    border: none;
+    border-radius: 0px;
+    padding: 0px;
+    text-align: left;
+}
+QPushButton#linkRow:hover {
+    background-color: #e8e8f0;
+}
+QPushButton#linkRow[position="first"] {
+    border-top-left-radius: 7px;
+    border-top-right-radius: 7px;
+}
+QPushButton#linkRow[position="last"] {
+    border-bottom-left-radius: 7px;
+    border-bottom-right-radius: 7px;
+}
+/*  The line above Close, where the dialog's content scrolls away  */
+AboutDialog QWidget#buttonBar {
+    border-top: 1px solid #e4e4ee;
+}
+QLabel#linkRowTitle { color: #1a1a2e; }
 
 /*  ==========================================================================
     VPN page background globe
@@ -821,8 +877,7 @@ VpnPage QComboBox QAbstractItemView {
 QuickSettingsPanel QWidget#infoCard {
     background-color: rgba(255, 255, 255, 0.6);
 }
-QuickSettingsPanel QFrame#divider,
-QuickSettingsPanel QFrame#plusDividerLine {
+QuickSettingsPanel QFrame#divider {
     border: none;
     min-height: 1px;
     max-height: 1px;
@@ -848,6 +903,14 @@ VpnPage QLabel#infoLabel {
 QLabel#infoLabel[empty="true"] {
     background-color: transparent;
 }
+/*  A startup latency measurement's progress, under the status.  */
+VpnPage QWidget#measureProgress {
+    background-color: rgba(240, 240, 245, 0.72);
+    border-radius: 8px;
+}
+QLabel#measureSpinner { color: #6d4aff; font-size: 16px; }
+QLabel#measureTitle   { color: #1a1a2e; font-size: 12px; font-weight: bold; }
+QLabel#measureStage   { color: #5a5a7a; font-size: 12px; }
 /*  The error box and the sign-out hint below it, in the colors their tints
     give over the plain window but nearly opaque: tinted only lightly, they
     let the globe's land show through their text and links.  */

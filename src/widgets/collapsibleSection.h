@@ -1,8 +1,10 @@
 #pragma once
 
 // collapsibleSection.h
-// A titled section that keeps its content hidden until its header is clicked.
-// Used for the settings most people never need ("Advanced").
+// A titled section that keeps its content hidden until its header, a row with
+// a chevron, is clicked. Used for the settings most people never need
+// ("Advanced"). The section is one outlined panel: open, its content sits
+// inside it under the header, so it reads as part of the section.
 
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -12,6 +14,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include "chevronLabel.h"
+#include "styleUtils.h"
 
 class CollapsibleSection : public QWidget
 {
@@ -21,20 +24,34 @@ public:
     explicit CollapsibleSection(const QString& title, QWidget* parent = nullptr)
         : QWidget(parent)
     {
+        setObjectName(QStringLiteral("collapsibleSection"));
+        setAttribute(Qt::WA_StyledBackground);
         QVBoxLayout* outer = new QVBoxLayout(this);
-        outer->setContentsMargins(0, 0, 0, 0);
+        // Inside the panel's outline.
+        outer->setContentsMargins(BORDER, BORDER, BORDER, BORDER);
         outer->setSpacing(0);
 
         m_header = new QWidget(this);
+        m_header->setObjectName(QStringLiteral("collapsibleHeader"));
+        m_header->setAttribute(Qt::WA_StyledBackground);
+        m_header->setAttribute(Qt::WA_Hover);
         m_header->setCursor(Qt::PointingHandCursor);
         m_header->setFocusPolicy(Qt::TabFocus);
         m_header->installEventFilter(this);
         m_headerLayout = new QHBoxLayout(m_header);
-        QLabel* titleLabel = new QLabel(title.toUpper(), m_header);
-        titleLabel->setObjectName(QStringLiteral("appSectionHeader"));
+        QVBoxLayout* text = new QVBoxLayout();
+        text->setSpacing(TEXT_SPACING);
+        QLabel* titleLabel = new QLabel(title, m_header);
+        titleLabel->setObjectName(QStringLiteral("collapsibleTitle"));
         titleLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
-        m_headerLayout->addWidget(titleLabel);
-        m_headerLayout->addStretch();
+        text->addWidget(titleLabel);
+        m_summary = new QLabel(m_header);
+        m_summary->setObjectName(QStringLiteral("settingsDesc"));
+        m_summary->setWordWrap(true);
+        m_summary->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_summary->hide();
+        text->addWidget(m_summary);
+        m_headerLayout->addLayout(text, 1);
         m_chevron = new ChevronLabel(m_header);
         m_headerLayout->addWidget(m_chevron);
         outer->addWidget(m_header);
@@ -52,6 +69,12 @@ public:
     [[nodiscard]] QVBoxLayout* contentLayout() const { return m_contentLayout; }
 
     void setHeaderMargins(const QMargins& margins) const { m_headerLayout->setContentsMargins(margins); }
+    // What the section holds, under its title while it is collapsed.
+    void setSummary(const QString& summary)
+    {
+        m_summary->setText(summary);
+        m_summary->setVisible(summary.isEmpty() == false && m_expanded == false);
+    }
 
     [[nodiscard]] bool isExpanded() const { return m_expanded; }
 
@@ -60,7 +83,10 @@ public:
         if (m_expanded == expanded) return;
         m_expanded = expanded;
         m_content->setVisible(expanded);
+        m_summary->setVisible(m_summary->text().isEmpty() == false && expanded == false);
         m_chevron->setExpanded(expanded);
+        setStyleProperty(this, "expanded", expanded);
+        setStyleProperty(m_header, "expanded", expanded);
         emit expandedChanged(expanded);
     }
 
@@ -92,7 +118,11 @@ protected:
     }
 
 private:
+    static constexpr int TEXT_SPACING = 2;
+    static constexpr int BORDER       = 1;
+
     QWidget*      m_header        = nullptr;
+    QLabel*       m_summary       = nullptr;
     QHBoxLayout*  m_headerLayout  = nullptr;
     ChevronLabel* m_chevron       = nullptr;
     QWidget*      m_content       = nullptr;

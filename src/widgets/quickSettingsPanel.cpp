@@ -14,6 +14,7 @@
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSignalBlocker>
@@ -52,7 +53,7 @@ constexpr int BUTTON_TEXT_MAX_WIDTH = 110;
 
 void addSectionHeader(QWidget* parent, QVBoxLayout* layout, const QString& title)
 {
-    QLabel* header = new QLabel(title.toUpper(), parent);
+    QLabel* header = new QLabel(QLocale().toUpper(title), parent);
     header->setObjectName(QStringLiteral("appSectionHeader"));
     header->setContentsMargins(HEADER_L_MARGIN, 0, 0, 0);
     layout->addWidget(header);

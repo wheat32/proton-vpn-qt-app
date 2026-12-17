@@ -16,6 +16,17 @@ const QString CODE_PROMPT     = QStringLiteral("2FA Token:");
 // What the CLI reads as the end of an answer.
 const QString ANSWER_END = QStringLiteral("\n");
 
+// CLI 1.2.0 and newer, when Proton asks for a human verification (a CAPTCHA,
+// or a code sent to the recovery email or phone): this line, the link on an
+// indented line of its own, then a prompt to press Enter once it is done.
+const QString VERIFICATION_INTRO  = QStringLiteral("To sign in, complete the verification in your browser:");
+const QString VERIFICATION_PROMPT = QStringLiteral("Press Enter once you've completed it:");
+const QRegularExpression LINK(QStringLiteral(R"(https?://\S+)"));
+// How the CLI fails a verification when its input is not a terminal. The app
+// gives it one (see VpnManager::startSigninProcess()), so this means that failed.
+const QString NOT_INTERACTIVE = QStringLiteral("Run this command in an interactive terminal.");
+const QString SIGNIN_COMMAND  = QStringLiteral("protonvpn signin");
+
 // Lines that are Python's own noise rather than anything the CLI said:
 // getpass's "Warning: Password input may be echoed." without a terminal, and
 // tracebacks.
@@ -33,6 +44,16 @@ const QRegularExpression ERROR_LINE(QStringLiteral(R"((?:^|\s)Error:\s*(.+)$)"))
 QString unexplainedFailureMessage()
 {
     return QCoreApplication::translate("SigninFlow", "Sign-in failed. Please try again.");
+}
+
+// Shown when the CLI could not ask for a human verification (NOT_INTERACTIVE).
+QString notInteractiveMessage()
+{
+    //: %1 is a command to type in a terminal, "protonvpn signin".
+    return QCoreApplication::translate("SigninFlow",
+                                       "Proton asks you to complete a verification in your browser, which the app "
+                                       "could not show. Sign in with \"%1\" in a terminal instead.")
+        .arg(SIGNIN_COMMAND);
 }
 } // namespace
 
@@ -63,6 +84,9 @@ QString signinPromptName(const SigninPrompt prompt)
 
         case SigninPrompt::SecurityKeyFailed:
             return QStringLiteral("security key failed");
+
+        case SigninPrompt::HumanVerification:
+            return QStringLiteral("human verification");
     }
     return {};
 }
@@ -74,6 +98,13 @@ QString signinRejectedMessage(const SigninPrompt prompt)
     if (prompt == SigninPrompt::SecurityKeyPin)
     {
         return QCoreApplication::translate("SigninFlow", "Incorrect PIN. Please try again.");
+    }
+    // The CLI asks again, with a new link, when Proton did not accept it.
+    if (prompt == SigninPrompt::HumanVerification)
+    {
+        return QCoreApplication::translate("SigninFlow",
+                                           "The verification was not completed. Complete it in your browser, "
+                                           "then select Continue.");
     }
     return QCoreApplication::translate("SigninFlow", "Invalid two-factor authentication code. Please try again.");
 }
@@ -110,12 +141,13 @@ SigninEffect SigninEffect::write(const QString& text)
 }
 
 // static
-SigninEffect SigninEffect::showPrompt(const SigninPrompt prompt, const QString& error)
+SigninEffect SigninEffect::showPrompt(const SigninPrompt prompt, const QString& error, const QString& link)
 {
     SigninEffect e;
     e.type = Type::Prompt;
     e.prompt = prompt;
     e.message = error;
+    e.link = link;
     return e;
 }
 
@@ -133,6 +165,9 @@ SigninFlow::SigninFlow()
 {
     addMarker(PASSWORD_PROMPT, [this]() { return onPasswordPrompt(); });
     addMarker(CODE_PROMPT, [this]() { return answerOrShow(SigninPrompt::Code); });
+    // Only CLI 1.2.0 and newer print these; to older ones they mean nothing.
+    addMarker(VERIFICATION_INTRO, []() { return SigninEffects{}; }, MarkerScope::Line);
+    addMarker(VERIFICATION_PROMPT, [this]() { return onVerificationPrompt(); });
 }
 
 SigninEffects SigninFlow::begin(const QString& username, const QString& password)
@@ -201,7 +236,11 @@ SigninEffects SigninFlow::onFinished(const int exitCode)
 
     // Past the password the CLI gave up on the second factor; the user can
     // answer again, and the next answer starts a new attempt.
-    const QString message = error.isEmpty() ? unexplainedFailureMessage() : error;
+    QString message = error.isEmpty() ? unexplainedFailureMessage() : error;
+    if (m_output.contains(NOT_INTERACTIVE) == true)
+    {
+        message = notInteractiveMessage();
+    }
     if (m_secondFactor == true)
     {
         return {SigninEffect::showPrompt(retryPrompt(error), message)};
@@ -227,6 +266,17 @@ SigninEffects SigninFlow::retrySecurityKey()
 SigninEffects SigninFlow::useCodeInstead()
 {
     return {};
+}
+
+SigninEffects SigninFlow::continueVerification()
+{
+    // A CLI that already exited said why, and that ended this screen.
+    if (m_running == false)
+    {
+        return {};
+    }
+    m_answered.append(SigninPrompt::HumanVerification);
+    return {SigninEffect::write(ANSWER_END)};
 }
 
 QStringList SigninFlow::arguments(const QString& username) const
@@ -332,4 +382,21 @@ SigninEffects SigninFlow::onPasswordPrompt()
     if (m_passwordSent == true) return {};
     m_passwordSent = true;
     return {SigninEffect::write(m_password + ANSWER_END)};
+}
+
+SigninEffects SigninFlow::onVerificationPrompt()
+{
+    // The last link printed: a verification asked for again comes with a new one.
+    QString link;
+    QRegularExpressionMatchIterator links = LINK.globalMatch(m_output);
+    while (links.hasNext() == true)
+    {
+        link = links.next().captured(0);
+    }
+    // Asked again after Continue in this run: Proton did not accept it.
+    const bool again = m_answered.removeOne(SigninPrompt::HumanVerification);
+    return {SigninEffect::showPrompt(SigninPrompt::HumanVerification,
+                                     again == true ? signinRejectedMessage(SigninPrompt::HumanVerification)
+                                                   : QString(),
+                                     link)};
 }

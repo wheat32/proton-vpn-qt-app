@@ -335,6 +335,9 @@ DebugPage::DebugPage(QWidget* parent)
             // The CLI's own message for a key that could not be used.
             {tr("Key: Failed"), SigninPrompt::SecurityKeyFailed,
              QStringLiteral("Security key authentication failed. Please try again.")},
+            {tr("Human Verification"), SigninPrompt::HumanVerification, QString()},
+            {tr("Verification Not Completed"), SigninPrompt::HumanVerification,
+             signinRejectedMessage(SigninPrompt::HumanVerification)},
         };
 
         QWidget* gridWidget = new QWidget(content);

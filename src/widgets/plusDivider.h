@@ -1,6 +1,5 @@
 #pragma once
 
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -8,14 +7,14 @@
 #include <QWidget>
 #include "chevronLabel.h"
 
-// "Available to Plus Members" between two lines, shown to free accounts above
-// the settings only Plus members can change. Those settings are of no use to a
-// free account, so the divider is also their header: they stay folded away
-// until it is clicked.
+// Shown to free accounts above the settings only Plus members can change:
+// a "VPN Plus" pill and why they are out of reach, in a dashed box. Those
+// settings are of no use to a free account, so this is also their header:
+// they stay folded away until it is clicked.
 class PlusDivider : public QWidget
 {
-    static constexpr int H_MARGIN = 16;
-    static constexpr int V_MARGIN = 10;
+    static constexpr int H_MARGIN = 12;
+    static constexpr int V_MARGIN = 9;
     static constexpr int SPACING  = 10;
 
     Q_OBJECT
@@ -24,6 +23,9 @@ public:
     explicit PlusDivider(QWidget* parent = nullptr)
         : QWidget(parent)
     {
+        setObjectName(QStringLiteral("plusDivider"));
+        setAttribute(Qt::WA_StyledBackground);
+        setAttribute(Qt::WA_Hover);
         setCursor(Qt::PointingHandCursor);
         setFocusPolicy(Qt::TabFocus);
 
@@ -31,18 +33,22 @@ public:
         hl->setContentsMargins(H_MARGIN, V_MARGIN, H_MARGIN, V_MARGIN);
         hl->setSpacing(SPACING);
 
-        hl->addWidget(makeLine(), 1);
+        // The Account page's plan pill.
+        QLabel* badge = new QLabel(tr("VPN Plus"), this);
+        badge->setObjectName(QStringLiteral("planBadge"));
+        badge->setProperty("plan", QStringLiteral("plus"));
+        badge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        badge->setAttribute(Qt::WA_TransparentForMouseEvents);
+        hl->addWidget(badge, 0, Qt::AlignVCenter);
 
-        QLabel* label = new QLabel(tr("✦  Available to Plus Members"), this);
-        label->setObjectName(QStringLiteral("plusDividerLabel"));
-        label->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+        QLabel* label = new QLabel(tr("The CLI allows these settings only on VPN Plus."), this);
+        label->setObjectName(QStringLiteral("settingsDesc"));
+        label->setWordWrap(true);
         label->setAttribute(Qt::WA_TransparentForMouseEvents);
-        hl->addWidget(label);
+        hl->addWidget(label, 1);
 
         m_chevron = new ChevronLabel(this);
         hl->addWidget(m_chevron);
-
-        hl->addWidget(makeLine(), 1);
     }
 
     [[nodiscard]] bool isExpanded() const { return m_expanded; }
@@ -80,15 +86,6 @@ protected:
     }
 
 private:
-    QFrame* makeLine()
-    {
-        QFrame* line = new QFrame(this);
-        line->setFrameShape(QFrame::HLine);
-        line->setObjectName(QStringLiteral("plusDividerLine"));
-        line->setAttribute(Qt::WA_TransparentForMouseEvents);
-        return line;
-    }
-
     ChevronLabel* m_chevron  = nullptr;
     bool          m_expanded = false;
 };

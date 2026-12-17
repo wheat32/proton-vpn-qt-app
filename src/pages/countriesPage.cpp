@@ -374,8 +374,10 @@ CountriesPage::CountriesPage(VpnManager* manager, QWidget* parent, const Mode mo
         m_isFreeUser = type == AccountType::Free;
         updateAction();
     });
-    // Which row says "Connected".
+    // Which row says "Connected". After a connect the app made, the server
+    // is only known a status poll after the Connected state.
     connect(m_manager, &VpnManager::connectionStateChanged, this, &CountriesPage::rebuild);
+    connect(m_manager, &VpnManager::connectedServerLearned, this, &CountriesPage::rebuild);
     connect(&RatingStore::instance(), &RatingStore::changed, this, &CountriesPage::rebuild);
     connect(&FavoritesManager::instance(), &FavoritesManager::changed, this, [this]()
     {
@@ -685,7 +687,7 @@ QList<LocationList::Item> CountriesPage::buildItems(int* listed, bool* latency, 
         const QString& code = it.value();
         LocationCatalog::Country country;
         country.code = code;
-        country.name = it.key();
+        country.name = GeoUtils::countryName(code, it.key());
         country.local = isLocal(code);
         country.citiesKnown = m_cityCache.contains(code);
         country.latency = valueOf(store.latencyAt(code, QString()));

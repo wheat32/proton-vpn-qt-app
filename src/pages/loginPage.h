@@ -20,9 +20,9 @@ public:
     void setError(const QString& error) const;
     void setLoading(bool loading) const;
     // Shows what sign-in needs next (VpnManager::signinPrompt): the code view,
-    // or the security key view in that state. `error` says why the last
-    // answer failed.
-    void showSigninPrompt(SigninPrompt prompt, const QString& error);
+    // the security key view in that state, or the human verification at
+    // `link`. `error` says why the last answer failed.
+    void showSigninPrompt(SigninPrompt prompt, const QString& error, const QString& link = QString());
 #ifdef QT_DEBUG
     // showSigninPrompt() for a Debug page preview: a screen without a Go Back
     // gets one, marked as a debug control, to return to the Debug page.
@@ -41,6 +41,8 @@ signals:
     // Try Again on the security key view.
     void securityKeyRetryRequested();
     void useAuthenticatorCodeRequested();
+    // Continue on the human verification view: it was completed in the browser.
+    void verificationContinueRequested();
     void loginCancelRequested();
 
 private:
@@ -67,6 +69,13 @@ private:
     QPushButton* m_keyCancelBtn = nullptr;
     SigninPrompt m_keyPrompt = SigninPrompt::SecurityKey;
 
+    // --- human verification view ---
+    QWidget* m_verifyWidget = nullptr;
+    QPushButton* m_verifyOpenBtn = nullptr;
+    QPushButton* m_verifyContinueBtn = nullptr;
+    QPushButton* m_verifyCancelBtn = nullptr;
+    QString m_verificationLink;
+
     // shared
     QStackedWidget* m_stack;
     QWidget* m_errorContainer = nullptr;
@@ -89,6 +98,10 @@ private:
     void buildCredsWidget();
     void buildTFAWidget();
     void buildSecurityKeyWidget();
+    void buildVerificationWidget();
     void showCodePrompt() const;
     void showSecurityKey(SigninPrompt prompt);
+    void showVerification(const QString& link);
+    // Makes Open in Browser the main button until it is used, then Continue.
+    void emphasizeVerificationStep(bool opened) const;
 };

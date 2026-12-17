@@ -131,6 +131,10 @@ private:
     // Hands AppConfig's background status check frequency to the manager.
     void applyStatusCheckSetting() const;
     void maybeShowWhatsNew();
+    // The startup latency measurement when the VPN was already connected.
+    void measureLatencyWhileConnected();
+    // Runs the startup latency measurement, showing its progress on the VPN page.
+    void measureAtStartup();
     // Shows the VPN page's first-launch tip on the power button once the page
     // is up and the What's New dialog, which a first launch also opens, is
     // closed.

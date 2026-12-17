@@ -230,6 +230,8 @@ bool MeasureDialog::run(VpnManager* manager, const ServerRater::Kind kind, const
         connectedTo = StatusMonitor::parseServerName(manager->connectedServer());
         if (connectedTo.isEmpty() == true)
         {
+            //: Where the VPN connects again after a measurement, when the server's name is
+            //: unknown: it completes "connects you again to %1".
             connectedTo = tr("the same place");
         }
     }
@@ -250,7 +252,8 @@ bool MeasureDialog::run(VpnManager* manager, const ServerRater::Kind kind, const
         if (confirmWhileConnected(kind, place, connectedTo, parent) == false) return false;
     }
 
-    MeasureDialog dialog(rater, kind, place, parent);
+    // A heading of its own: placeName()'s "every server" is worded for the middle of a sentence.
+    MeasureDialog dialog(rater, kind, countryCode.isEmpty() == true ? tr("Every server") : place, parent);
     // Once the dialog is up: an answer that comes at once must find it open.
     QTimer::singleShot(0, &dialog, [rater, kind, countryCode, city]()
     {
@@ -287,7 +290,7 @@ MeasureDialog::MeasureDialog(ServerRater* rater, const ServerRater::Kind kind, c
                                                                    : tr("Measuring Download Speed"), this);
     title->setObjectName(QStringLiteral("sectionTitle"));
     layout->addWidget(title);
-    QLabel* placeLabel = new QLabel(place.left(1).toUpper() + place.mid(1), this);
+    QLabel* placeLabel = new QLabel(place, this);
     placeLabel->setObjectName(QStringLiteral("infoKey"));
     placeLabel->setWordWrap(true);
     layout->addWidget(placeLabel);

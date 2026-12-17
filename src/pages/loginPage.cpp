@@ -1,5 +1,6 @@
 #include "loginPage.h"
 #include "../appVersion.h"
+#include "../browser.h"
 #include "../geoUtils.h"
 #include "../widgets/stackPage.h"
 #include "../widgets/svgBanner.h"
@@ -8,7 +9,9 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPixmap>
+#include <QStyle>
 #include <QVersionNumber>
+#include <initializer_list>
 
 namespace
 {
@@ -33,6 +36,9 @@ constexpr int ERROR_BOT_MARGIN          = 16;
 constexpr int STACK_INDEX_CREDS         = 0;
 constexpr int STACK_INDEX_TFA           = 1;
 constexpr int STACK_INDEX_KEY           = 2;
+constexpr int STACK_INDEX_VERIFY        = 3;
+// What a Debug page preview of the human verification opens.
+const QString PREVIEW_VERIFICATION_LINK = QStringLiteral("https://verify.proton.me/");
 // security-key.svg (a key going into a laptop) is drawn 329 x 120.
 constexpr double SECURITY_KEY_ART_WIDTH  = 329.0;
 constexpr double SECURITY_KEY_ART_HEIGHT = 120.0;
@@ -57,17 +63,20 @@ LoginPage::LoginPage(QWidget* parent)
     cardLayout->setSpacing(0);
     cardLayout->setContentsMargins(0, 0, 0, 0);
 
-    // Inner stack: 0 = credentials, 1 = 2FA code, 2 = security key. Each is
-    // a StackPage, so it keeps its own height rather than the tallest one's.
+    // Inner stack: 0 = credentials, 1 = 2FA code, 2 = security key, 3 = human
+    // verification. Each is a StackPage, so it keeps its own height rather
+    // than the tallest one's.
     m_stack = new QStackedWidget(card);
 
     buildCredsWidget();
     buildTFAWidget();
     buildSecurityKeyWidget();
+    buildVerificationWidget();
 
-    m_stack->addWidget(m_credsWidget); // index 0
-    m_stack->addWidget(m_tfaWidget);   // index 1
-    m_stack->addWidget(m_keyWidget);   // index 2
+    m_stack->addWidget(m_credsWidget);  // index 0
+    m_stack->addWidget(m_tfaWidget);    // index 1
+    m_stack->addWidget(m_keyWidget);    // index 2
+    m_stack->addWidget(m_verifyWidget); // index 3
     cardLayout->addWidget(m_stack);
 
     // Shared error section below the stack
@@ -340,17 +349,95 @@ void LoginPage::buildSecurityKeyWidget()
     layout->addWidget(m_keyCancelBtn);
 }
 
-void LoginPage::showSigninPrompt(const SigninPrompt prompt, const QString& error)
+void LoginPage::buildVerificationWidget()
+{
+    m_verifyWidget = new StackPage();
+    QVBoxLayout* layout = new QVBoxLayout(m_verifyWidget);
+    layout->setSpacing(LOGIN_LAYOUT_SPACING);
+    layout->setContentsMargins(LOGIN_H_MARGIN, LOGIN_TOP_MARGIN, LOGIN_H_MARGIN, LOGIN_BOT_MARGIN);
+
+    SvgBanner* logo = new SvgBanner(QStringLiteral(":/assets/proton-vpn-logo.svg"), LOGIN_LOGO_SCALE, m_verifyWidget);
+    logo->setLightResource(QStringLiteral(":/assets/proton-vpn-logo-light.svg"));
+    layout->addWidget(logo, 0, Qt::AlignCenter);
+
+    layout->addSpacing(LOGIN_LOGO_SPACING);
+
+    QLabel* titleLabel = new QLabel(tr("Human Verification"), m_verifyWidget);
+    titleLabel->setObjectName(QStringLiteral("sectionTitle"));
+    titleLabel->setAlignment(Qt::AlignCenter);
+    layout->addWidget(titleLabel);
+
+    QLabel* descLabel = new QLabel(
+        tr("Proton asks you to complete a verification in your browser, such as a CAPTCHA or a code sent "
+           "to your recovery email. When you're done, come back and select Continue."),
+        m_verifyWidget);
+    descLabel->setObjectName(QStringLiteral("fieldLabel"));
+    descLabel->setWordWrap(true);
+    descLabel->setAlignment(Qt::AlignCenter);
+    layout->addWidget(descLabel);
+
+    m_verifyOpenBtn = new QPushButton(tr("Open in Browser"), m_verifyWidget);
+    m_verifyOpenBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_verifyOpenBtn, &QPushButton::clicked, this, [this]()
+    {
+        Browser::open(m_verificationLink, window());
+        emphasizeVerificationStep(true);
+    });
+    layout->addWidget(m_verifyOpenBtn);
+
+    m_verifyContinueBtn = new QPushButton(tr("Continue"), m_verifyWidget);
+    m_verifyContinueBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_verifyContinueBtn, &QPushButton::clicked, this, &LoginPage::verificationContinueRequested);
+    layout->addWidget(m_verifyContinueBtn);
+
+    m_verifyCancelBtn = new QPushButton(tr("Go Back"), m_verifyWidget);
+    m_verifyCancelBtn->setObjectName(QStringLiteral("secondaryButton"));
+    m_verifyCancelBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_verifyCancelBtn, &QPushButton::clicked, this, &LoginPage::loginCancelRequested);
+    layout->addWidget(m_verifyCancelBtn);
+
+    emphasizeVerificationStep(false);
+}
+
+void LoginPage::showSigninPrompt(const SigninPrompt prompt, const QString& error, const QString& link)
 {
     if (prompt == SigninPrompt::Code)
     {
         showCodePrompt();
+    }
+    else if (prompt == SigninPrompt::HumanVerification)
+    {
+        showVerification(link);
     }
     else
     {
         showSecurityKey(prompt);
     }
     setError(error);
+}
+
+void LoginPage::showVerification(const QString& link)
+{
+    m_verificationLink = link;
+    // A link asked for again is a new one, to be opened first.
+    emphasizeVerificationStep(false);
+    m_verifyOpenBtn->setEnabled(link.isEmpty() == false);
+    m_verifyContinueBtn->setEnabled(true);
+    m_verifyContinueBtn->setText(tr("Continue"));
+    m_verifyCancelBtn->setText(tr("Go Back")); // a Debug page preview relabels it
+    m_verifyCancelBtn->setEnabled(true);
+    m_stack->setCurrentIndex(STACK_INDEX_VERIFY);
+}
+
+void LoginPage::emphasizeVerificationStep(const bool opened) const
+{
+    m_verifyOpenBtn->setObjectName(opened == true ? QStringLiteral("secondaryButton") : QStringLiteral("primaryButton"));
+    m_verifyContinueBtn->setObjectName(opened == true ? QStringLiteral("primaryButton") : QStringLiteral("secondaryButton"));
+    for (QPushButton* button : {m_verifyOpenBtn, m_verifyContinueBtn})
+    {
+        button->style()->unpolish(button);
+        button->style()->polish(button);
+    }
 }
 
 void LoginPage::showSecurityKey(const SigninPrompt prompt)
@@ -423,7 +510,8 @@ void LoginPage::showSecurityKey(const SigninPrompt prompt)
 #ifdef QT_DEBUG
 void LoginPage::showSigninPreview(const SigninPrompt prompt, const QString& error)
 {
-    showSigninPrompt(prompt, error);
+    showSigninPrompt(prompt, error,
+                     prompt == SigninPrompt::HumanVerification ? PREVIEW_VERIFICATION_LINK : QString());
     // The signing-in screen has no Go Back, but a preview needs one to
     // return to the Debug page.
     if (prompt == SigninPrompt::SecurityKeyRead)
@@ -519,6 +607,14 @@ void LoginPage::setLoading(const bool loading) const
         m_tfaEdit->setEnabled(loading == false);
         m_tfaCancelBtn->setEnabled(loading == false);
     }
+    else if (m_stack->currentIndex() == STACK_INDEX_VERIFY)
+    {
+        // The CLI answers with the next step, or this view again with a new
+        // link; Go Back stays available meanwhile.
+        m_verifyOpenBtn->setEnabled(loading == false && m_verificationLink.isEmpty() == false);
+        m_verifyContinueBtn->setEnabled(loading == false);
+        m_verifyContinueBtn->setText(loading == true ? tr("Checking…") : tr("Continue"));
+    }
     else
     {
         // The CLI answers with the next prompt, which resets the view; Go
@@ -588,16 +684,17 @@ void LoginPage::onCliVersionReady(const QString& version)
         ? (cliVersionMin + QStringLiteral("-") + cliVersionMax)
         : (cliVersionMin.isEmpty() ? cliVersionMax : cliVersionMin);
 
+    // The space before it is in the sentences that take it: not every language puts one there.
     static const QString WORKAROUND_MSG = tr(
-        " If you cannot log in due to this incompatibility, open a terminal and run "
+        "If you cannot log in due to this incompatibility, open a terminal and run "
         "<code>protonvpn connect</code> as a workaround until an update is released.");
 
     const QString msg = tooNew == true
         ? tr("Your Proton VPN CLI (<b>v%1</b>) is newer than the tested range (<b>%2</b>). "
-             "Things may work fine, but you could encounter unexpected behavior.%3")
+             "Things may work fine, but you could encounter unexpected behavior. %3")
               .arg(version, rangeStr, WORKAROUND_MSG)
         : tr("Your Proton VPN CLI (<b>v%1</b>) is older than the tested range (<b>%2</b>). "
-             "Some features may not work correctly. Consider upgrading the CLI.%3")
+             "Some features may not work correctly. Consider upgrading the CLI. %3")
               .arg(version, rangeStr, WORKAROUND_MSG);
 
     m_versionBanner = new InfoBanner(msg, this);

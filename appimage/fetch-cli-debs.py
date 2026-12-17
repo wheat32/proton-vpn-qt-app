@@ -13,6 +13,7 @@ arm64). It defaults to the architecture of the machine running the script.
 Output: one HTTPS URL per line, suitable for wget.
 """
 
+import functools
 import platform
 import re
 import sys
@@ -63,29 +64,102 @@ def parse_packages(text: str) -> dict[str, list[dict]]:
     return pkgs
 
 
-def version_key(v: str) -> tuple:
-    """Coerce a Debian-style version into a sortable tuple."""
-    return tuple(int(x) if x.isdigit() else x for x in re.split(r"[.\-~]", v))
+def _char_order(c: str) -> int:
+    """dpkg's order of a non-digit character: "~" before anything, even the
+    end of the version, then letters, then everything else."""
+    if c == "~":
+        return -1
+    if c.isascii() and c.isalpha():
+        return ord(c)
+    return ord(c) + 256
 
 
-def latest_satisfying(name: str, entries: list[dict], min_ver: str | None,
-                      max_ver: str | None = None) -> dict:
-    valid = entries
-    if min_ver:
-        mv = version_key(min_ver)
-        valid = [e for e in valid if version_key(e.get("Version", "0")) >= mv]
-    if max_ver:
-        xv = version_key(max_ver)
-        valid = [e for e in valid if version_key(e.get("Version", "0")) <= xv]
+def _compare_part(a: str, b: str) -> int:
+    """Compares two upstream versions (or revisions) the way dpkg does."""
+    i = j = 0
+    while i < len(a) or j < len(b):
+        # The non-digit run, character by character; the end orders as 0.
+        while (i < len(a) and not a[i].isdigit()) or (j < len(b) and not b[j].isdigit()):
+            ac = _char_order(a[i]) if i < len(a) and not a[i].isdigit() else 0
+            bc = _char_order(b[j]) if j < len(b) and not b[j].isdigit() else 0
+            if ac != bc:
+                return ac - bc
+            if i < len(a) and not a[i].isdigit():
+                i += 1
+            if j < len(b) and not b[j].isdigit():
+                j += 1
+        # Then the digit run, as a number.
+        start_a, start_b = i, j
+        while i < len(a) and a[i].isdigit():
+            i += 1
+        while j < len(b) and b[j].isdigit():
+            j += 1
+        number_a = int(a[start_a:i] or "0")
+        number_b = int(b[start_b:j] or "0")
+        if number_a != number_b:
+            return number_a - number_b
+    return 0
+
+
+def debian_compare(a: str, b: str) -> int:
+    """Negative, zero or positive as Debian version `a` is lower than, equal
+    to or higher than `b` (epoch, upstream version, revision), so that
+    7.0.0~rc1 < 7.0.0 and 8.0.0~ is below every 8.0.0 release."""
+    def split(version: str) -> tuple[int, str, str]:
+        epoch, _, rest = version.partition(":") if ":" in version else ("0", "", version)
+        upstream, _, revision = rest.rpartition("-") if "-" in rest else (rest, "", "")
+        return int(epoch or "0"), upstream, revision
+
+    epoch_a, upstream_a, revision_a = split(a)
+    epoch_b, upstream_b, revision_b = split(b)
+    if epoch_a != epoch_b:
+        return epoch_a - epoch_b
+    return _compare_part(upstream_a, upstream_b) or _compare_part(revision_a, revision_b)
+
+
+# A Depends relation's operators, and which comparison results satisfy them.
+RELATIONS = {
+    ">=": lambda c: c >= 0,
+    ">>": lambda c: c > 0,
+    "<=": lambda c: c <= 0,
+    "<<": lambda c: c < 0,
+    "=":  lambda c: c == 0,
+}
+RELATION = re.compile(r"^([\w.+\-:]+)\s*(?:\(\s*(>=|>>|<=|<<|=)\s*([^)\s]+)\s*\))?")
+
+
+def version_bounds(depends: str) -> dict[str, list[tuple[str, str]]]:
+    """Every package a Depends field names, with its (operator, version)
+    bounds; a package named twice, as in "api-core (>= 7.0.0~), api-core
+    (<< 8.0.0~)", gets both."""
+    bounds: dict[str, list[tuple[str, str]]] = {}
+    for dep in depends.split(","):
+        # The first of a "a | b" choice is the one bundled.
+        match = RELATION.match(dep.split("|")[0].strip())
+        if match is None:
+            continue
+        name, operator, version = match.groups()
+        bounds.setdefault(name, [])
+        if operator is not None:
+            bounds[name].append((operator, version))
+    return bounds
+
+
+def satisfies(version: str, bounds: list[tuple[str, str]]) -> bool:
+    return all(RELATIONS[operator](debian_compare(version, bound)) for operator, bound in bounds)
+
+
+def latest_satisfying(name: str, entries: list[dict], bounds: list[tuple[str, str]]) -> dict:
+    by_version = functools.cmp_to_key(lambda a, b: debian_compare(a.get("Version", "0"), b.get("Version", "0")))
+    valid = [e for e in entries if satisfies(e.get("Version", "0"), bounds)]
     if not valid:
         # Fail the build rather than bundle a version the CLI declares
         # incompatible: it would build cleanly and then crash at runtime.
-        bounds = " and ".join(b for b in (min_ver and f">= {min_ver}",
-                                          max_ver and f"<= {max_ver}") if b)
-        newest = max(entries, key=lambda e: version_key(e.get("Version", "0")))
-        sys.exit(f"ERROR: no {name} version satisfies {bounds} "
+        wanted = " and ".join(f"{operator} {version}" for operator, version in bounds)
+        newest = max(entries, key=by_version)
+        sys.exit(f"ERROR: no {name} version satisfies {wanted} "
                  f"(newest in repo: {newest.get('Version', '?')})")
-    return max(valid, key=lambda e: version_key(e.get("Version", "0")))
+    return max(valid, key=by_version)
 
 
 def deb_url(entry: dict) -> str:
@@ -119,17 +193,8 @@ def main() -> None:
     cli_entry = cli_entries[0]
     print(deb_url(cli_entry))
 
-    # Parse minimum version requirements from the CLI's Depends field
-    min_versions: dict[str, str | None] = {}
-    for dep in cli_entry.get("Depends", "").split(","):
-        dep = dep.strip()
-        m = re.match(r"([\w\-]+)\s*\(>=\s*([\d.]+)\)", dep)
-        if m:
-            min_versions[m.group(1)] = m.group(2)
-        else:
-            pkg_name = dep.split()[0] if dep else ""
-            if pkg_name:
-                min_versions.setdefault(pkg_name, None)
+    # The versions the CLI accepts of each package it depends on
+    bounds = version_bounds(cli_entry.get("Depends", ""))
 
     # Resolve each ProtonVPN Python dependency
     for dep_name in PROTON_PYTHON_DEPS:
@@ -141,7 +206,7 @@ def main() -> None:
         if not entries:
             print(f"WARNING: {dep_name} not found in repo, skipping", file=sys.stderr)
             continue
-        print(deb_url(latest_satisfying(dep_name, entries, min_versions.get(dep_name))))
+        print(deb_url(latest_satisfying(dep_name, entries, bounds.get(dep_name, []))))
 
 
 if __name__ == "__main__":

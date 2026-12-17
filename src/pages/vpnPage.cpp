@@ -113,6 +113,12 @@ constexpr int   POINT_SIZE_DECIMALS        = 1;
 // pushes the last word onto a line of its own.
 constexpr int   INFO_LABEL_SLACK           = 4;
 constexpr int   PAGE_H_MARGIN              = 40;
+// The startup measurement's progress row: its padding, gaps and spinner speed.
+constexpr int   MEASURE_ROW_PAD_H          = 12;
+constexpr int   MEASURE_ROW_PAD_V          = 6;
+constexpr int   MEASURE_ROW_SPACING        = 10;
+constexpr int   MEASURE_TEXT_SPACING       = 1;
+constexpr int   MEASURE_SPINNER_MS         = 100;
 // A layout item given this stretch takes the room its neighbors leave.
 constexpr int   FILL_STRETCH               = 1;
 // The content scale at the default window size, which is also the least.
@@ -171,10 +177,15 @@ constexpr int   DIALOG_BTN_SPACING        = 8;
 QString connectionLabel(const QString& countryCode, const QString& countryName,
                         const QString& city)
 {
-    return city.isEmpty()
-        ? QCoreApplication::translate("PickerRow", "\u26a1  Fastest in %1").arg(countryName)
-        : QStringLiteral("%1, %2").arg(countryName,
-                                       GeoUtils::cityWithRegion(countryCode, city));
+    // Saved with the name of the time, which may be another language's.
+    const QString country = GeoUtils::countryName(countryCode, countryName);
+    if (city.isEmpty() == true)
+    {
+        return QCoreApplication::translate("PickerRow", "\u26a1  Fastest in %1").arg(country);
+    }
+    //: A saved connection: its country, then its city, e.g. "United States, Secaucus, New Jersey".
+    return QCoreApplication::translate("PickerRow", "%1, %2").arg(country,
+                                                                  GeoUtils::cityWithRegion(countryCode, city));
 }
 
 // One "flag + label [+ date] [+ star]" popup row.
@@ -872,8 +883,11 @@ void RecentPicker::refresh()
     const bool withStar = AppConfig::instance().favoritesEnabled();
     for (const ConnectionEntry& e : entries)
     {
-        addConnectionRow(e.countryCode, e.countryName, e.city,
-                         QLocale().toString(e.connectedAt, tr("MMM d")), withStar);
+        //: When a recent connection was made, as a QDateTime format: "MMM d" is
+        //: e.g. "Mar 5". Reorder or replace it to suit the language.
+        const QString dateFormat = tr("MMM d");
+        addConnectionRow(e.countryCode, e.countryName, e.city, QLocale().toString(e.connectedAt, dateFormat),
+                         withStar);
     }
 }
 
@@ -1046,6 +1060,51 @@ VpnPage::VpnPage(VpnManager* manager, QWidget* parent)
     m_statusLabel->setAlignment(Qt::AlignCenter);
     rememberBaseFont(m_statusLabel);
     topLayout->addWidget(m_statusLabel, 0, Qt::AlignCenter);
+
+    // A startup latency measurement's progress: hidden until one runs.
+    m_measureRow = new QWidget(m_topContentWidget);
+    m_measureRow->setObjectName(QStringLiteral("measureProgress"));
+    m_measureRow->setAttribute(Qt::WA_StyledBackground);
+    m_measureRow->setToolTip(tr("Measure Latency at Startup is on in Settings: each time the app starts, it "
+                                "measures how quickly every server answers."));
+    QHBoxLayout* measureLayout = new QHBoxLayout(m_measureRow);
+    measureLayout->setContentsMargins(MEASURE_ROW_PAD_H, MEASURE_ROW_PAD_V, MEASURE_ROW_PAD_H, MEASURE_ROW_PAD_V);
+    measureLayout->setSpacing(MEASURE_ROW_SPACING);
+    m_measureSpinner = new QLabel(QString::fromUtf8(kSpinnerFrames[0]), m_measureRow);
+    m_measureSpinner->setObjectName(QStringLiteral("measureSpinner"));
+    rememberBaseFont(m_measureSpinner);
+    measureLayout->addWidget(m_measureSpinner);
+    QVBoxLayout* measureText = new QVBoxLayout();
+    measureText->setSpacing(MEASURE_TEXT_SPACING);
+    m_measureTitle = new QLabel(tr("Startup latency measurement"), m_measureRow);
+    m_measureTitle->setObjectName(QStringLiteral("measureTitle"));
+    rememberBaseFont(m_measureTitle);
+    measureText->addWidget(m_measureTitle);
+    m_measureStage = new QLabel(m_measureRow);
+    m_measureStage->setObjectName(QStringLiteral("measureStage"));
+    rememberBaseFont(m_measureStage);
+    measureText->addWidget(m_measureStage);
+    measureLayout->addLayout(measureText);
+    m_measureCancel = new QPushButton(tr("Cancel"), m_measureRow);
+    m_measureCancel->setObjectName(QStringLiteral("secondaryButton"));
+    m_measureCancel->setCursor(Qt::PointingHandCursor);
+    connect(m_measureCancel, &QPushButton::clicked, this, [this]()
+    {
+        // One click is enough: the measurement winds down on its own from here.
+        m_measureCancel->setEnabled(false);
+        m_measureCancel->setText(tr("Canceling…"));
+        emit cancelMeasurementRequested();
+    });
+    measureLayout->addWidget(m_measureCancel, 0, Qt::AlignVCenter);
+    m_measureRow->hide();
+    topLayout->addWidget(m_measureRow, 0, Qt::AlignCenter);
+    m_measureSpinnerTimer = new QTimer(this);
+    m_measureSpinnerTimer->setInterval(MEASURE_SPINNER_MS);
+    connect(m_measureSpinnerTimer, &QTimer::timeout, this, [this]()
+    {
+        m_measureSpinnerFrame = (m_measureSpinnerFrame + 1) % kSpinnerFrameCount;
+        m_measureSpinner->setText(QString::fromUtf8(kSpinnerFrames[m_measureSpinnerFrame]));
+    });
 
     // Location picker + Recent picker
     const QString localCountryName = m_localCountryCode.isEmpty()
@@ -2163,6 +2222,9 @@ void VpnPage::updateContentScale()
     scaleLabelFont(m_statusLabel, scale);
     scaleLabelFont(m_timerLabel, scale);
     scaleLabelFont(m_infoLabel, scale);
+    scaleLabelFont(m_measureSpinner, scale);
+    scaleLabelFont(m_measureTitle, scale);
+    scaleLabelFont(m_measureStage, scale);
     syncInfoBackdrop();
     m_globe->anchorMoved();
 }
@@ -2563,13 +2625,31 @@ void VpnPage::updateUi(const VpnState state, const QString& info)
         default: // Unknown
             m_powerBtn->setState(PowerButton::RingState::Unknown);
             m_powerBtn->setEnabled(false);
-            m_statusLabel->setText(QStringLiteral("\u280b Checking\u2026"));
+            m_statusLabel->setText(tr("%1 Checking\u2026").arg(QString::fromUtf8(kSpinnerFrames[0])));
             setStyleProperty(m_statusLabel, "vpnState", QStringLiteral("unknown"));
             m_infoLabel->setText(QString());
             stopElapsedTimer();
             break;
     }
     syncInfoBackdrop();
+}
+
+void VpnPage::showMeasurement(const QString& stage)
+{
+    m_measureStage->setText(stage);
+    if (m_measureRow->isHidden() == false) return;
+    m_measureCancel->setEnabled(true);
+    m_measureCancel->setText(tr("Cancel"));
+    m_measureSpinnerFrame = 0;
+    m_measureSpinner->setText(QString::fromUtf8(kSpinnerFrames[0]));
+    m_measureSpinnerTimer->start();
+    m_measureRow->show();
+}
+
+void VpnPage::hideMeasurement()
+{
+    m_measureSpinnerTimer->stop();
+    m_measureRow->hide();
 }
 
 // The info label's backdrop over the globe (style.qss) would show as an empty

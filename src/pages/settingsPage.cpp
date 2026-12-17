@@ -1,5 +1,6 @@
 #include "settingsPage.h"
 #include "../appConfig.h"
+#include "../appVersion.h"
 #include "../motionPreference.h"
 #include "../cli/cliSettings.h"
 #include "../connectionHistory.h"
@@ -37,12 +38,15 @@
 #include <QFileInfo>
 #include <QFrame>
 #include <QGraphicsOpacityEffect>
+#include <QLocale>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QRadioButton>
 #include <QResizeEvent>
-#include <QTabBar>
+#include <QStackedWidget>
+#include <QToolButton>
 #include <QScrollArea>
 #include <QSvgRenderer>
 #include <QSystemTrayIcon>
@@ -65,30 +69,42 @@ constexpr int DNS_ADDR_BOT_MARGIN           = 12;
 // Under the custom DNS row: tighter than a row's usual margin, as the server
 // field sits right below.
 constexpr int DNS_ROW_BOT_MARGIN            = 4;
+// The least room a row's text keeps beside a dropdown or a button; with less,
+// the control goes under the text (see SettingsPage::fitRows()).
+constexpr int TEXT_BESIDE_CONTROL           = 200;
 
-// constructor outer layout
-// Wide layout: from this page width on, the tab bar gives way to a list of the
-// sections down the left, and the settings keep to a readable width instead of
-// stretching each label and its control to opposite edges.
+// The page, and the column each section's cards stand in, which stays
+// readable in a wide window (as on the Account page).
+constexpr int PAGE_MARGIN                   = 16;
+constexpr int CONTENT_MAX_WIDTH             = 680;
+constexpr int CARD_BORDER                   = 1;
+// Between a section header and its card, and the room before the next header.
+constexpr int SECTION_SPACING               = 8;
+constexpr int SECTION_GAP                   = 14;
+constexpr int TITLE_SPACING                 = 12;
+constexpr int HEADER_BUTTON_SIZE            = 30;
+constexpr int NOTE_SPACING                  = 12;
+// From this page width on, the segmented control under the title gives way to
+// a list of the sections down the left.
 constexpr int WIDE_LAYOUT_MIN_WIDTH         = 900;
-constexpr int WIDE_NAV_WIDTH                = 190;
-constexpr int WIDE_NAV_SPACING              = 2;
-constexpr int WIDE_CONTENT_MAX_WIDTH        = 760;
+constexpr int WIDE_NAV_WIDTH                = 180;
+constexpr int NAV_PADDING                   = 3;
+constexpr int NAV_SPACING                   = 2;
+constexpr int NAV_ICON_SIZE                 = 16;
+// The list's icons: muted, and in the accent color for the section shown.
+constexpr QColor NAV_ICON_COLOR(0x88, 0x88, 0xaa);
+constexpr QColor NAV_ICON_CHECKED(0x7b, 0x61, 0xff);
+// The Advanced sections' header.
+constexpr int ADVANCED_HEADER_H_MARGIN      = 16;
+constexpr int ADVANCED_HEADER_V_MARGIN      = 12;
+// Around the settings inside an open Advanced panel.
+constexpr int ADVANCED_PADDING              = 12;
 
-constexpr int OUTER_LAYOUT_MARGIN           = 16;
-constexpr int OUTER_LAYOUT_SPACING          = 12;
-constexpr int PAGE_LAYOUT_TOP_MARGIN        = 8;
-constexpr int PAGE_LAYOUT_SPACING           = 8;
-constexpr int APP_CONTENT_BOT_MARGIN        = 8;
-constexpr int SECTION_HEADER_H_MARGIN       = 4;
-constexpr int SECTION_HEADER_LEFT_MARGIN    = 12;
-constexpr int SECTION_HEADER_TOP_MARGIN     = 16;
-constexpr int SECTION_HEADER_BOT_MARGIN     = 4;
-// The room a sectioned tab leaves above a section header, for a header in a card.
-constexpr int CARD_SECTION_GAP              = 19;
+// Rows that belong to the row above them (auto-connect under launch on
+// startup, its server under auto-connect): indented, and close under it.
 constexpr int AUTOSTART_SUB_LEFT_MARGIN     = 32;
 constexpr int SERVER_ROW_LEFT_MARGIN        = 48;
-constexpr int SERVER_ROW_V_MARGIN           = 4;
+constexpr int SUB_ROW_TOP_MARGIN            = 0;
 // The auto-connect server button: its flag (4:3, as flags are) with a gap
 // after it, the button's own spacing before the text being a pixel or two,
 // and its text cut short past this.
@@ -96,8 +112,6 @@ constexpr int SERVER_FLAG_WIDTH             = 20;
 constexpr int SERVER_FLAG_HEIGHT            = 15;
 constexpr int SERVER_FLAG_GAP               = 6;
 constexpr int SERVER_BUTTON_TEXT_MAX_WIDTH  = 280;
-constexpr int WRAPPER_TOP_MARGIN            = 20;
-constexpr int REFRESH_BTN_HEIGHT            = 30;
 constexpr int SPINNER_INTERVAL_MS           = 200;
 
 // kill switch sub-panel
@@ -116,7 +130,19 @@ constexpr int PORT_COPY_BTN_W              = 34;
 constexpr int PORT_COPY_BTN_H              = 30;
 constexpr int PORT_FONT_SIZE_BOOST          = 1;
 
-// theme combo indices
+// The About row: the app's logo beside its name and version.
+constexpr int ABOUT_LOGO_SIZE               = 40;
+constexpr int ABOUT_SPACING                 = 14;
+constexpr int ABOUT_NAME_SPACING            = 3;
+
+// The theme tiles: a small picture of each theme above its name.
+constexpr int THEME_ROW_SPACING             = 12;
+constexpr int THEME_TILE_SPACING            = 10;
+constexpr int THEME_TILE_PADDING            = 6;
+constexpr int THEME_TILE_MIN_WIDTH          = 84;
+constexpr int THEME_TILE_MAX_WIDTH          = 150;
+constexpr int THEME_PREVIEW_HEIGHT          = 56;
+
 // The Connection Status Checks choices, in the order the combo lists them.
 constexpr AppConfig::StatusCheck STATUS_CHECK_CHOICES[] = {
     AppConfig::StatusCheck::Frequent,
@@ -132,6 +158,7 @@ constexpr AppConfig::MeasurementSpeed MEASUREMENT_SPEED_CHOICES[] = {
     AppConfig::MeasurementSpeed::Thorough,
 };
 
+// theme combo indices
 constexpr int THEME_IDX_SYSTEM              = 0;
 constexpr int THEME_IDX_DARK                = 1;
 constexpr int THEME_IDX_LIGHT               = 2;
@@ -142,13 +169,6 @@ constexpr int DNS_APPLY_BTN_HEIGHT          = 28;
 
 // updatePlusSectionState
 constexpr double PLUS_SECTION_DISABLED_OPACITY = 0.45;
-
-// eventFilter refresh button overlay
-constexpr int REFRESH_OVERLAY_MARGIN        = 8;
-
-// The arrow at the end of the About row.
-constexpr int ABOUT_ARROW_ICON_SIZE         = 16;
-
 
 #ifdef QT_DEBUG
 constexpr bool DRY_RUN_MODE = true;
@@ -182,17 +202,185 @@ QWidget* makeTextCol(QWidget* parent, const QString& label, const QString& desc)
 }
 
 // A setting row: its name and description on the left, and on the right
-// whatever control the caller adds to the returned layout.
-std::pair<QWidget*, QHBoxLayout*> makeSettingRow(QWidget* parent, const QString& label, const QString& desc)
+// whatever control the caller adds to the returned layout (or under them: see
+// SettingsPage::fitRows()).
+std::pair<QWidget*, QBoxLayout*> makeSettingRow(QWidget* parent, const QString& label, const QString& desc)
 {
     QWidget* row = new QWidget(parent);
-    QHBoxLayout* rl = new QHBoxLayout(row);
+    QBoxLayout* rl = new QBoxLayout(QBoxLayout::LeftToRight, row);
     rl->setContentsMargins(SETTING_ROW_H_MARGIN, SETTING_ROW_V_MARGIN,
                            SETTING_ROW_H_MARGIN, SETTING_ROW_V_MARGIN);
     rl->setSpacing(SETTING_ROW_SPACING);
     rl->addWidget(makeTextCol(row, label, desc), 1);
     return {row, rl};
 }
+
+// A row's control beside its text, or under it when there is not room.
+void placeControl(QBoxLayout* row, QWidget* control, const bool beside)
+{
+    const QBoxLayout::Direction direction = beside == true ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom;
+    if (row->direction() == direction) return;
+    row->setDirection(direction);
+    row->setAlignment(control, beside == true ? Qt::Alignment() : Qt::AlignLeft);
+}
+
+// The stylesheet gives every widget the window's color, so the plain
+// containers (rows, text columns and the like) would hide the cards they sit
+// on. Marked, they are transparent (style.qss). Widgets with insides of their
+// own, such as dropdowns, are left as they are.
+void markContainers(QWidget* parent)
+{
+    const QList<QWidget*> children = parent->findChildren<QWidget*>(Qt::FindDirectChildrenOnly);
+    for (QWidget* child : children)
+    {
+        const bool plain = child->metaObject() == &QWidget::staticMetaObject;
+        if (plain == true)
+        {
+            child->setProperty("container", true);
+            if (child->testAttribute(Qt::WA_WState_Polished) == true)
+            {
+                setStyleProperty(child, "container", true);
+            }
+        }
+        const bool holdsRows = plain == true || qobject_cast<QScrollArea*>(child) != nullptr
+                            || qobject_cast<QStackedWidget*>(child) != nullptr
+                            || qobject_cast<CollapsibleSection*>(child) != nullptr;
+        if (holdsRows == true)
+        {
+            markContainers(child);
+        }
+    }
+}
+
+// The colors a theme preview is drawn in: each theme's own.
+struct PreviewColors
+{
+    QColor window;
+    QColor sidebar;
+    QColor card;
+    QColor line;
+    QColor text;
+};
+constexpr PreviewColors DARK_PREVIEW = {
+    .window = QColor(0x1a, 0x1a, 0x2e), .sidebar = QColor(0x13, 0x13, 0x22), .card = QColor(0x25, 0x25, 0x3d),
+    .line = QColor(0x3a, 0x3a, 0x55), .text = QColor(0x99, 0x99, 0xbb)};
+constexpr PreviewColors LIGHT_PREVIEW = {
+    .window = QColor(0xf0, 0xf0, 0xf5), .sidebar = QColor(0xe2, 0xe2, 0xec), .card = QColor(0xff, 0xff, 0xff),
+    .line = QColor(0xc8, 0xc8, 0xd8), .text = QColor(0xa8, 0xa8, 0xbc)};
+constexpr QColor PREVIEW_ACCENT(0x6d, 0x4a, 0xff);
+constexpr QColor PREVIEW_KNOB(0xff, 0xff, 0xff);
+
+// A small picture of one theme, for its tile: the window with its sidebar,
+// and a card holding two lines of text and a switch. System shows dark and
+// light side by side.
+class ThemePreview : public QWidget
+{
+public:
+    enum class Look { System, Dark, Light };
+
+    ThemePreview(const Look look, QWidget* parent) : QWidget(parent), m_look(look)
+    {
+        setObjectName(QStringLiteral("themePreview"));
+        setFixedHeight(THEME_PREVIEW_HEIGHT);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override
+    {
+        Q_UNUSED(event)
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const QRectF frame = QRectF(rect()).adjusted(HALF_PIXEL, HALF_PIXEL, -HALF_PIXEL, -HALF_PIXEL);
+        QPainterPath outline;
+        outline.addRoundedRect(frame, RADIUS, RADIUS);
+        if (m_look == Look::System)
+        {
+            // Dark above the diagonal, light below it.
+            QPainterPath darkPart;
+            darkPart.moveTo(frame.topLeft());
+            darkPart.lineTo(frame.topRight());
+            darkPart.lineTo(frame.bottomLeft());
+            darkPart.closeSubpath();
+            painter.save();
+            painter.setClipPath(outline.intersected(darkPart));
+            paintLook(painter, frame, DARK_PREVIEW);
+            painter.restore();
+            painter.save();
+            painter.setClipPath(outline.subtracted(darkPart));
+            paintLook(painter, frame, LIGHT_PREVIEW);
+            painter.restore();
+        }
+        else
+        {
+            painter.save();
+            painter.setClipPath(outline);
+            paintLook(painter, frame, m_look == Look::Dark ? DARK_PREVIEW : LIGHT_PREVIEW);
+            painter.restore();
+        }
+        painter.setPen(QPen(m_look == Look::Light ? LIGHT_PREVIEW.line : DARK_PREVIEW.line, 1));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawPath(outline);
+    }
+
+private:
+    static constexpr qreal HALF_PIXEL    = 0.5;
+    static constexpr qreal RADIUS        = 6.0;
+    static constexpr qreal CARD_RADIUS   = 3.0;
+    // As shares of the picture, or of its card.
+    static constexpr qreal SIDEBAR_WIDTH = 0.16;
+    static constexpr qreal CARD_LEFT     = 0.26;
+    static constexpr qreal CARD_TOP      = 0.24;
+    static constexpr qreal CARD_WIDTH    = 0.64;
+    static constexpr qreal CARD_HEIGHT   = 0.52;
+    static constexpr qreal TEXT_LEFT     = 0.10;
+    static constexpr qreal TEXT_HEIGHT   = 0.14;
+    static constexpr qreal LINE_ONE_TOP  = 0.28;
+    static constexpr qreal LINE_ONE_LEN  = 0.42;
+    static constexpr qreal LINE_TWO_TOP  = 0.58;
+    static constexpr qreal LINE_TWO_LEN  = 0.26;
+    static constexpr qreal SWITCH_RIGHT  = 0.08;
+    static constexpr qreal SWITCH_WIDTH  = 0.20;
+    static constexpr qreal SWITCH_HEIGHT = 0.30;
+    static constexpr qreal KNOB_INSET    = 0.18;
+    static constexpr qreal HALF          = 0.5;
+
+    static void paintLook(QPainter& painter, const QRectF& frame, const PreviewColors& colors)
+    {
+        painter.fillRect(frame, colors.window);
+        painter.fillRect(QRectF(frame.left(), frame.top(), frame.width() * SIDEBAR_WIDTH, frame.height()),
+                         colors.sidebar);
+
+        const QRectF card(frame.left() + frame.width() * CARD_LEFT, frame.top() + frame.height() * CARD_TOP,
+                          frame.width() * CARD_WIDTH, frame.height() * CARD_HEIGHT);
+        painter.setPen(QPen(colors.line, 1));
+        painter.setBrush(colors.card);
+        painter.drawRoundedRect(card, CARD_RADIUS, CARD_RADIUS);
+
+        const qreal lineHeight = card.height() * TEXT_HEIGHT;
+        const qreal textLeft = card.left() + card.width() * TEXT_LEFT;
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(colors.text);
+        painter.drawRoundedRect(QRectF(textLeft, card.top() + card.height() * LINE_ONE_TOP,
+                                       card.width() * LINE_ONE_LEN, lineHeight),
+                                lineHeight * HALF, lineHeight * HALF);
+        painter.drawRoundedRect(QRectF(textLeft, card.top() + card.height() * LINE_TWO_TOP,
+                                       card.width() * LINE_TWO_LEN, lineHeight),
+                                lineHeight * HALF, lineHeight * HALF);
+
+        const qreal switchHeight = card.height() * SWITCH_HEIGHT;
+        const QRectF toggle(card.right() - card.width() * (SWITCH_RIGHT + SWITCH_WIDTH),
+                            card.center().y() - switchHeight * HALF, card.width() * SWITCH_WIDTH, switchHeight);
+        painter.setBrush(PREVIEW_ACCENT);
+        painter.drawRoundedRect(toggle, switchHeight * HALF, switchHeight * HALF);
+        const qreal inset = switchHeight * KNOB_INSET;
+        const qreal knob = switchHeight - 2 * inset;
+        painter.setBrush(PREVIEW_KNOB);
+        painter.drawEllipse(QRectF(toggle.right() - inset - knob, toggle.top() + inset, knob, knob));
+    }
+
+    Look m_look;
+};
 } // namespace
 
 // ============================================================
@@ -279,55 +467,54 @@ QWidget* SettingsPage::makeComboRow(QWidget* parent, const QString& label,
     combo->addItems(labels);
     combo->setMinimumWidth(COMBO_MIN_WIDTH);
     rl->addWidget(combo, 0);
+    fitRow(rl, combo);
     m_cliControls->addCombo(combo, label, cliKey, cliValues, requiresReconnect);
     return row;
 }
 
 // ============================================================
-// SettingsPage constructor
+// Sections
 // ============================================================
 
-// Scroll area + one container of rows for a settings tab. Not an #infoCard:
-// the rows paint the window color, so a card's color would show only between them.
-// static
-std::pair<QWidget*, QVBoxLayout*> SettingsPage::makeTabCard(QWidget* tabPage)
+// A section: a scroll area holding a column of cards no wider than
+// CONTENT_MAX_WIDTH, centered in it, and its button in the section switcher.
+std::pair<QWidget*, QVBoxLayout*> SettingsPage::addSection(const QString& name, const QString& iconResource)
 {
-    QWidget* card = new QWidget();
-    QVBoxLayout* cardLayout = new QVBoxLayout(card);
-    cardLayout->setContentsMargins(0, 0, 0, 0);
-    cardLayout->setSpacing(0);
-    addTabScrollArea(tabPage, card);
-    return {card, cardLayout};
-}
-
-// static
-void SettingsPage::addTabScrollArea(QWidget* tabPage, QWidget* content)
-{
-    QScrollArea* scroll = new QScrollArea(tabPage);
+    QScrollArea* scroll = new QScrollArea(m_sections);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
-    // The viewport's own background is handled by the global
-    // "QScrollArea > QWidget" QSS rule, not a local setStyleSheet() call
-    // here: a *local* stylesheet on an ancestor silently breaks
-    // background-color painting for ID-selector-styled descendants
-    // further down the tree (e.g. #infoCard), even though borders still
-    // render fine. Confirmed by isolated testing; cost real time to find.
-    QVBoxLayout* pageLayout = new QVBoxLayout(tabPage);
-    pageLayout->setContentsMargins(0, PAGE_LAYOUT_TOP_MARGIN, 0, 0);
-    pageLayout->setSpacing(PAGE_LAYOUT_SPACING);
-    pageLayout->addWidget(scroll, 1);
-    scroll->setWidget(content);
-}
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setAccessibleName(name);
+    scroll->viewport()->installEventFilter(this);
 
-// static
-std::pair<QWidget*, QVBoxLayout*> SettingsPage::makeSectionedTab(QWidget* tabPage)
-{
-    QWidget* content = new QWidget();
-    QVBoxLayout* contentLayout = new QVBoxLayout(content);
-    contentLayout->setContentsMargins(0, 0, 0, APP_CONTENT_BOT_MARGIN);
-    contentLayout->setSpacing(PAGE_LAYOUT_SPACING);
-    addTabScrollArea(tabPage, content);
-    return {content, contentLayout};
+    QWidget* surface = new QWidget(scroll);
+    QHBoxLayout* surfaceLayout = new QHBoxLayout(surface);
+    surfaceLayout->setContentsMargins(PAGE_MARGIN, 0, PAGE_MARGIN, PAGE_MARGIN);
+    QWidget* column = new QWidget(surface);
+    column->setMaximumWidth(CONTENT_MAX_WIDTH);
+    surfaceLayout->addWidget(column);
+    scroll->setWidget(surface);
+
+    QVBoxLayout* layout = new QVBoxLayout(column);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(SECTION_SPACING);
+    const int index = m_sections->addWidget(scroll);
+
+    QPushButton* button = new QPushButton(name, m_nav);
+    button->setObjectName(QStringLiteral("settingsNavButton"));
+    button->setCheckable(true);
+    button->setCursor(Qt::PointingHandCursor);
+    button->setChecked(index == 0);
+    m_navGroup->addButton(button, index);
+    m_navLayout->addWidget(button, 1);
+    // Shown in the list only: the segmented control has no room for them.
+    QIcon icon;
+    icon.addPixmap(GeoUtils::svgPixmap(iconResource, NAV_ICON_SIZE, NAV_ICON_SIZE, NAV_ICON_COLOR),
+                   QIcon::Normal, QIcon::Off);
+    icon.addPixmap(GeoUtils::svgPixmap(iconResource, NAV_ICON_SIZE, NAV_ICON_SIZE, NAV_ICON_CHECKED),
+                   QIcon::Normal, QIcon::On);
+    m_navIcons.append(icon);
+    return {column, layout};
 }
 
 // static
@@ -335,20 +522,11 @@ void SettingsPage::addSectionHeader(QWidget* parent, QVBoxLayout* layout, const 
 {
     if (layout->count() > 0)
     {
-        QFrame* sep = new QFrame(parent);
-        sep->setFrameShape(QFrame::HLine);
-        sep->setObjectName(QStringLiteral("appSectionDivider"));
-        layout->addWidget(sep);
+        layout->addSpacing(SECTION_GAP);
     }
-
-    QWidget* w = new QWidget(parent);
-    QHBoxLayout* hl = new QHBoxLayout(w);
-    hl->setContentsMargins(SECTION_HEADER_LEFT_MARGIN, SECTION_HEADER_TOP_MARGIN,
-                           SECTION_HEADER_H_MARGIN, SECTION_HEADER_BOT_MARGIN);
-    QLabel* lbl = new QLabel(title.toUpper(), w);
-    lbl->setObjectName(QStringLiteral("appSectionHeader"));
-    hl->addWidget(lbl);
-    layout->addWidget(w);
+    QLabel* header = new QLabel(QLocale().toUpper(title), parent);
+    header->setObjectName(QStringLiteral("appSectionHeader"));
+    layout->addWidget(header);
 }
 
 // static
@@ -363,27 +541,37 @@ std::pair<QWidget*, QVBoxLayout*> SettingsPage::addSectionCard(QWidget* parent, 
     return {card, cl};
 }
 
+// The settings only Plus members can change, after a PlusDivider that a free
+// account sees them folded away under (see updatePlusSectionState()).
+// Returns the divider, and the widget and layout the settings go in.
+std::tuple<PlusDivider*, QWidget*, QVBoxLayout*> SettingsPage::addPlusSection(QWidget* parent, QVBoxLayout* layout)
+{
+    layout->addSpacing(SECTION_GAP);
+    PlusDivider* divider = new PlusDivider(parent);
+    connect(divider, &PlusDivider::expandedChanged, this, &SettingsPage::updatePlusSectionState);
+    layout->addWidget(divider);
+
+    QWidget* section = new QWidget(parent);
+    QVBoxLayout* sectionLayout = new QVBoxLayout(section);
+    sectionLayout->setContentsMargins(0, 0, 0, 0);
+    sectionLayout->setSpacing(SECTION_SPACING);
+    layout->addWidget(section);
+    return {divider, section, sectionLayout};
+}
+
 // A collapsed "Advanced" section at the end of `layout`, for the settings most
-// people never need. Its header looks the same on every tab; `inCard` is for a
-// tab that is one card of rows (the VPN tab), not sections with space between.
-// Opening the section scrolls it into view, since it opens below what is on screen.
-CollapsibleSection* SettingsPage::addAdvancedSection(QWidget* parent, QVBoxLayout* layout, const bool inCard)
+// people never need; `summary` says what it holds. Opening it scrolls it into
+// view, since it opens below what is on screen.
+CollapsibleSection* SettingsPage::addAdvancedSection(QWidget* parent, QVBoxLayout* layout, const QString& summary)
 {
     CollapsibleSection* section = new CollapsibleSection(tr("Advanced"), parent);
-    section->setHeaderMargins({SECTION_HEADER_LEFT_MARGIN, SECTION_HEADER_TOP_MARGIN,
-                               SETTING_ROW_H_MARGIN, SECTION_HEADER_BOT_MARGIN});
-    if (inCard == true)
-    {
-        layout->addSpacing(CARD_SECTION_GAP);
-    }
-    else
-    {
-        QFrame* sep = new QFrame(parent);
-        sep->setFrameShape(QFrame::HLine);
-        sep->setObjectName(QStringLiteral("appSectionDivider"));
-        layout->addWidget(sep);
-        section->contentLayout()->setSpacing(PAGE_LAYOUT_SPACING);
-    }
+    section->setHeaderMargins({ADVANCED_HEADER_H_MARGIN, ADVANCED_HEADER_V_MARGIN,
+                               ADVANCED_HEADER_H_MARGIN, ADVANCED_HEADER_V_MARGIN});
+    section->setSummary(summary);
+    section->contentLayout()->setContentsMargins(ADVANCED_PADDING, ADVANCED_PADDING, ADVANCED_PADDING,
+                                                 ADVANCED_PADDING);
+    section->contentLayout()->setSpacing(SECTION_SPACING);
+    layout->addSpacing(SECTION_GAP);
     layout->addWidget(section);
 
     connect(section, &CollapsibleSection::expandedChanged, this, [section](const bool expanded)
@@ -404,20 +592,86 @@ CollapsibleSection* SettingsPage::addAdvancedSection(QWidget* parent, QVBoxLayou
     return section;
 }
 
-// App tab: startup, notifications, history, favorites, about, and the
-// advanced settings (logging, connection status checks).
-void SettingsPage::buildAppTab(QTabWidget* tabs)
+void SettingsPage::fitRow(QBoxLayout* layout, QWidget* control)
 {
-    // ============================================================
-    // TAB 1 – App
-    // ============================================================
-    QWidget* appTab = new QWidget();
-    tabs->addTab(appTab, tr("App"));
+    m_fitRows.append({.layout = layout, .control = control});
+}
 
+// Puts each wide control beside its row's text, or under it when the column
+// is too narrow for both; and keeps the title's column lined up with the
+// cards, whose scroll bar takes room on the right while it shows.
+void SettingsPage::setSurfaceRightMargins(const int right) const
+{
+    for (int i = 0; i < m_sections->count(); ++i)
+    {
+        const QScrollArea* scroll = qobject_cast<QScrollArea*>(m_sections->widget(i));
+        scroll->widget()->layout()->setContentsMargins(PAGE_MARGIN, 0, right, PAGE_MARGIN);
+    }
+}
+
+void SettingsPage::fitRows()
+{
+    const QScrollArea* scroll = qobject_cast<QScrollArea*>(m_sections->currentWidget());
+    if (scroll == nullptr) return;
+    const int scrollBar = scroll->width() - scroll->viewport()->width();
+    if (m_wideLayout == true)
+    {
+        // The list and the column centered together, the title over the list.
+        const int needed = PAGE_MARGIN + WIDE_NAV_WIDTH + 2 * PAGE_MARGIN + CONTENT_MAX_WIDTH + scrollBar;
+        const int spare = std::max(0, width() - needed);
+        const int left = PAGE_MARGIN + spare / 2;
+        m_bodyLayout->setContentsMargins(left, 0, 0, 0);
+        m_topRow->setContentsMargins(left, PAGE_MARGIN, PAGE_MARGIN, SECTION_GAP);
+        setSurfaceRightMargins(PAGE_MARGIN + spare - spare / 2);
+    }
+    else
+    {
+        m_bodyLayout->setContentsMargins(0, 0, 0, 0);
+        // The title's column centered over the section's, beside its scroll bar.
+        m_topRow->setContentsMargins(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN + scrollBar, SECTION_GAP);
+        setSurfaceRightMargins(PAGE_MARGIN);
+    }
+
+    const int column = std::min(CONTENT_MAX_WIDTH, scroll->viewport()->width() - 2 * PAGE_MARGIN);
+    const int inside = column - 2 * CARD_BORDER;
+    for (const FitRow& row : m_fitRows)
+    {
+        const bool server = row.control == m_autoConnectServerButton;
+        if (server == true)
+        {
+            // Judged by the server's whole name, which is shortened only under the text.
+            m_serverButtonRoom = QWIDGETSIZE_MAX;
+            updateAutoConnectServerButton();
+        }
+        const QMargins margins = row.layout->contentsMargins();
+        int room = inside - margins.left() - margins.right();
+        // An Advanced panel's outline and padding take room on both sides.
+        for (const QWidget* w = row.control->parentWidget(); w != nullptr && w != this; w = w->parentWidget())
+        {
+            if (qobject_cast<const CollapsibleSection*>(w) != nullptr)
+            {
+                room -= 2 * (CARD_BORDER + ADVANCED_PADDING);
+            }
+        }
+        const bool beside = TEXT_BESIDE_CONTROL + SETTING_ROW_SPACING + row.control->sizeHint().width() <= room;
+        placeControl(row.layout, row.control, beside);
+        if (server == true && beside == false)
+        {
+            m_serverButtonRoom = room;
+            updateAutoConnectServerButton();
+        }
+    }
+}
+
+// App section: startup, the window and notifications, history, favorites,
+// About with the update check, and the advanced settings (status checks,
+// server measurements, logging).
+void SettingsPage::buildAppSection()
+{
     {
         using Section = QuickSettingSource::Section;
         using Kind = QuickSettingSource::Kind;
-        auto [appContent, appContentLayout] = makeSectionedTab(appTab);
+        auto [appContent, appContentLayout] = addSection(tr("App"), QStringLiteral(":/assets/gear.svg"));
 
         auto addHeader = [&](const QString& title)
         {
@@ -445,7 +699,7 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
         };
 
         {
-            QHBoxLayout* rl = nullptr;
+            QBoxLayout* rl = nullptr;
             std::tie(m_autoStartRow, rl) = makeSettingRow(startupCard,
                                                           tr("Launch on Startup"),
                                                           tr("Start Proton VPN automatically when you log in."));
@@ -457,10 +711,11 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                 if (setAutoStart(on, err) == false)
                 {
                     m_autoStartToggle->setOn(on == false, false);
+                    // Whole sentences: not every language can slot the verb in.
                     QMessageBox::warning(this,
                                          tr("Auto-start Error"),
-                                         tr("Failed to %1 auto-start:\n%2")
-                                         .arg(on == true ? tr("enable") : tr("disable"), err));
+                                         on == true ? tr("Failed to enable auto-start:\n%1").arg(err)
+                                                    : tr("Failed to disable auto-start:\n%1").arg(err));
                 }
                 else
                 {
@@ -473,14 +728,13 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                              .section = Section::App, .row = m_autoStartRow, .control = m_autoStartToggle});
 
             // Sub-row: indented auto-connect (no divider – belongs to the row above)
-            m_autoConnectRow = new QWidget(startupCard);
-            QHBoxLayout* acRl = new QHBoxLayout(m_autoConnectRow);
-            acRl->setContentsMargins(AUTOSTART_SUB_LEFT_MARGIN, PAGE_LAYOUT_SPACING,
+            QBoxLayout* acRl = nullptr;
+            std::tie(m_autoConnectRow, acRl) = makeSettingRow(startupCard,
+                                                              tr("Auto-connect on Startup"),
+                                                              tr("Automatically connect to the VPN when the "
+                                                                 "app starts."));
+            acRl->setContentsMargins(AUTOSTART_SUB_LEFT_MARGIN, SUB_ROW_TOP_MARGIN,
                                      SETTING_ROW_H_MARGIN, SETTING_ROW_V_MARGIN);
-            acRl->setSpacing(SETTING_ROW_SPACING);
-            acRl->addWidget(makeTextCol(m_autoConnectRow,
-                                        tr("Auto-connect on Startup"),
-                                        tr("Automatically connect to the VPN when the app starts.")), 1);
             m_autoConnectToggle = new ToggleWithStatus(m_autoConnectRow);
             m_autoConnectToggle->setOn(AppConfig::instance().autoConnect(), false);
             connect(m_autoConnectToggle, &ToggleWithStatus::toggled, this, [](const bool on)
@@ -494,14 +748,13 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
             updateAutoConnectRowVisibility();
 
             // Sub-sub-row: indented server button (no divider – belongs to auto-connect)
-            m_autoConnectServerRow = new QWidget(startupCard);
-            QHBoxLayout* srvRl = new QHBoxLayout(m_autoConnectServerRow);
-            srvRl->setContentsMargins(SERVER_ROW_LEFT_MARGIN, SERVER_ROW_V_MARGIN,
+            QBoxLayout* srvRl = nullptr;
+            std::tie(m_autoConnectServerRow, srvRl) = makeSettingRow(startupCard,
+                                                                     tr("Server"),
+                                                                     tr("Choose which server to connect to "
+                                                                        "on startup."));
+            srvRl->setContentsMargins(SERVER_ROW_LEFT_MARGIN, SUB_ROW_TOP_MARGIN,
                                       SETTING_ROW_H_MARGIN, SETTING_ROW_V_MARGIN);
-            srvRl->setSpacing(SETTING_ROW_SPACING);
-            srvRl->addWidget(makeTextCol(m_autoConnectServerRow,
-                                         tr("Server"),
-                                         tr("Choose which server to connect to on startup.")), 1);
             m_autoConnectServerButton = new QPushButton(m_autoConnectServerRow);
             m_autoConnectServerButton->setObjectName(QStringLiteral("accentButton"));
             m_autoConnectServerButton->setCursor(Qt::PointingHandCursor);
@@ -520,6 +773,7 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                 updateAutoConnectServerRow();
             });
             srvRl->addWidget(m_autoConnectServerButton);
+            fitRow(srvRl, m_autoConnectServerButton);
             startupLayout->addWidget(m_autoConnectServerRow); // direct add – no divider above it
             addQuickSetting({.id = QuickSettingIds::AUTO_CONNECT_SERVER, .label = tr("Auto-connect Server"),
                              .section = Section::App, .kind = Kind::Button, .row = m_autoConnectServerRow,
@@ -550,8 +804,9 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
             auto [row, rl] = makeSettingRow(startupCard,
                                             tr("Measure Latency at Startup"),
                                             tr("Measure how quickly every server answers each time the app "
-                                               "starts, with the VPN off. Auto-connect waits for it, which "
-                                               "takes a few seconds. Skipped when the VPN is already connected."));
+                                               "starts. It needs the VPN off, so auto-connect waits for it, and "
+                                               "a VPN that is already connected is disconnected for a few "
+                                               "seconds and then connected again."));
             ToggleWithStatus* toggle = new ToggleWithStatus(row);
             toggle->setOn(AppConfig::instance().measureLatencyAtStartup(), false);
             connect(toggle, &ToggleWithStatus::toggled, this, [](const bool on)
@@ -565,8 +820,8 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                              .control = toggle});
         }
 
-        //  Section: Window
-        addHeader(tr("Window"));
+        //  Section: Desktop (the window and notifications)
+        addHeader(tr("Desktop"));
         auto [windowCard, windowLayout] = makeAppCard();
 
         {
@@ -597,12 +852,9 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                              .section = Section::App, .row = row, .control = closeToTrayToggle});
         }
 
-        //  Section: Notifications
-        addHeader(tr("Notifications"));
-        auto [notifCard, notifLayout] = makeAppCard();
-
         {
-            auto [row, rl] = makeSettingRow(notifCard,
+            addDivider(windowLayout, windowCard);
+            auto [row, rl] = makeSettingRow(windowCard,
                                             tr("Desktop Notifications"),
                                             tr("Show a system notification when the VPN is connecting, "
                                                "connected, disconnecting, or disconnected."));
@@ -613,42 +865,15 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                 AppConfig::instance().setNotifications(on);
             });
             rl->addWidget(m_notificationsToggle);
-            notifLayout->addWidget(row);
+            windowLayout->addWidget(row);
             addQuickSetting({.id = QuickSettingIds::NOTIFICATIONS, .label = tr("Desktop Notifications"),
                              .section = Section::App, .row = row, .control = m_notificationsToggle});
         }
 
-        {
-            addDivider(notifLayout, notifCard);
-            auto [row, rl] = makeSettingRow(notifCard,
-                                            tr("Check for Updates on Startup"),
-                                            tr("Automatically check for a newer version of the app "
-                                               "each time it starts."));
-            ToggleWithStatus* updateToggle = new ToggleWithStatus(row);
-            updateToggle->setOn(AppConfig::instance().checkForUpdates(), false);
-            connect(updateToggle, &ToggleWithStatus::toggled, this, [](const bool on)
-            {
-                AppConfig::instance().setCheckForUpdates(on);
-            });
-            rl->addWidget(updateToggle);
-            notifLayout->addWidget(row);
-            addQuickSetting({.id = QuickSettingIds::CHECK_FOR_UPDATES, .label = tr("Check for Updates"),
-                             .section = Section::App, .row = row, .control = updateToggle});
-        }
-
-        //  Plus Members Only divider
-        m_appPlusDivider = new PlusDivider(appContent);
-        connect(m_appPlusDivider, &PlusDivider::expandedChanged, this, &SettingsPage::updatePlusSectionState);
-        appContentLayout->addWidget(m_appPlusDivider);
-
-        //  Plus-only section container
-        // m_appPlusSection wraps History + Favorites so updatePlusSectionState
-        // can disable/fade the whole block for free users.
-        m_appPlusSection = new QWidget(appContent);
-        QVBoxLayout* appPlusSectionLayout = new QVBoxLayout(m_appPlusSection);
-        appPlusSectionLayout->setContentsMargins(0, 0, 0, 0);
-        appPlusSectionLayout->setSpacing(PAGE_LAYOUT_SPACING);
-        appContentLayout->addWidget(m_appPlusSection);
+        //  Plus-only: History and Favorites, folded away for a free account
+        QVBoxLayout* appPlusSectionLayout = nullptr;
+        std::tie(m_appPlusDivider, m_appPlusSection, appPlusSectionLayout) =
+            addPlusSection(appContent, appContentLayout);
 
         //  Sub-section: Connection History
         addSectionHeader(m_appPlusSection, appPlusSectionLayout, tr("Connection History"));
@@ -709,6 +934,7 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                 ToastNotification::popup(this, tr("Recent connection history cleared."));
             });
             rl->addWidget(clearBtn);
+            fitRow(rl, clearBtn);
             cLayout->addWidget(inner);
             histLayout->addWidget(m_clearRecentRow);
             addQuickSetting({.id = QuickSettingIds::CLEAR_RECENT_CONNECTIONS, .label = tr("Clear Recent Connections"),
@@ -786,6 +1012,7 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                 ToastNotification::popup(this, tr("Favorites cleared."));
             });
             rl->addWidget(clearBtn);
+            fitRow(rl, clearBtn);
             cLayout->addWidget(inner);
             favLayout->addWidget(m_clearFavoritesRow);
             addQuickSetting({.id = QuickSettingIds::CLEAR_FAVORITES, .label = tr("Clear Favorites"),
@@ -798,32 +1025,33 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
             });
         }
 
-        //  Section: About
+        //  Section: About, with the update check
         addHeader(tr("About"));
         auto [aboutCard, aboutLayout] = makeAppCard();
+        addAboutRow(aboutCard, aboutLayout);
 
         {
-            const QPixmap arrowPm = GeoUtils::svgPixmap(
-                QStringLiteral(":/assets/box-arrow-up-right.svg"), ABOUT_ARROW_ICON_SIZE,
-                ABOUT_ARROW_ICON_SIZE,
-                QColor(QStringLiteral("#9999bb")));
-
-            QHBoxLayout* rl = nullptr;
-            std::tie(m_aboutRow, rl) = makeSettingRow(aboutCard,
-                                                      tr("About Proton VPN"),
-                                                      tr("View app version, licenses, and credits."));
-            m_aboutRow->setObjectName(QStringLiteral("appNavRow"));
-            m_aboutRow->setCursor(Qt::PointingHandCursor);
-            m_aboutRow->installEventFilter(this);
-            QLabel* iconLbl = new QLabel(m_aboutRow);
-            iconLbl->setPixmap(arrowPm);
-            iconLbl->setAttribute(Qt::WA_TransparentForMouseEvents);
-            rl->addWidget(iconLbl);
-            aboutLayout->addWidget(m_aboutRow);
+            addDivider(aboutLayout, aboutCard);
+            auto [row, rl] = makeSettingRow(aboutCard,
+                                            tr("Check for Updates on Startup"),
+                                            tr("Automatically check for a newer version of the app "
+                                               "each time it starts."));
+            ToggleWithStatus* updateToggle = new ToggleWithStatus(row);
+            updateToggle->setOn(AppConfig::instance().checkForUpdates(), false);
+            connect(updateToggle, &ToggleWithStatus::toggled, this, [](const bool on)
+            {
+                AppConfig::instance().setCheckForUpdates(on);
+            });
+            rl->addWidget(updateToggle);
+            aboutLayout->addWidget(row);
+            addQuickSetting({.id = QuickSettingIds::CHECK_FOR_UPDATES, .label = tr("Check for Updates"),
+                             .section = Section::App, .row = row, .control = updateToggle});
         }
 
         //  Section: Advanced (collapsed until opened)
-        CollapsibleSection* advanced = addAdvancedSection(appContent, appContentLayout, /*inCard=*/false);
+        CollapsibleSection* advanced = addAdvancedSection(appContent, appContentLayout,
+                                                          tr("Background status checks, server measurements "
+                                                             "and logging"));
         QWidget* advancedContent = advanced->content();
         QVBoxLayout* advancedLayout = advanced->contentLayout();
 
@@ -856,6 +1084,7 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                 emit statusCheckChanged();
             });
             rl->addWidget(statusCombo);
+            fitRow(rl, statusCombo);
             statusLayout->addWidget(row);
             addQuickSetting({.id = QuickSettingIds::STATUS_CHECK, .label = tr("Background Status Checks"),
                              .section = Section::App, .kind = Kind::Combo, .row = row,
@@ -886,6 +1115,7 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                 AppConfig::instance().setMeasurementSpeed(MEASUREMENT_SPEED_CHOICES[idx]);
             });
             rl->addWidget(speedCombo);
+            fitRow(rl, speedCombo);
             measureLayout->addWidget(row);
             addQuickSetting({.id = QuickSettingIds::MEASUREMENT_SPEED, .label = tr("Latency Measurement"),
                              .section = Section::App, .kind = Kind::Combo, .row = row, .control = speedCombo});
@@ -933,6 +1163,7 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
                 ToastNotification::popup(this, tr("Measurements cleared."));
             });
             rl->addWidget(clearBtn);
+            fitRow(rl, clearBtn);
             cLayout->addWidget(inner);
             measureLayout->addWidget(clearRow);
             addQuickSetting({.id = QuickSettingIds::CLEAR_MEASUREMENTS, .label = tr("Clear Measurements"),
@@ -967,6 +1198,7 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
         }
 
         {
+            addDivider(loggingLayout, loggingCard);
             auto [row, rl] = makeSettingRow(loggingCard,
                                             tr("Verbose Logging"),
                                             tr("Print extra detail to the log, such as every server and "
@@ -985,59 +1217,22 @@ void SettingsPage::buildAppTab(QTabWidget* tabs)
         }
 
         appContentLayout->addStretch();
-    } // end App tab scroll area
+    }
 }
 
-// Appearance tab: theme, the VPN page's globe, and which pickers it shows.
-void SettingsPage::buildAppearanceTab(QTabWidget* tabs)
+// Appearance section: theme, the VPN page's globe, and which pickers it shows.
+void SettingsPage::buildAppearanceSection()
 {
-    // ============================================================
-    // TAB 2 – Appearance
-    // ============================================================
     {
         using Section = QuickSettingSource::Section;
         using Kind = QuickSettingSource::Kind;
-        QWidget* appearanceTab = new QWidget();
-        auto [appearanceContent, appearanceContentLayout] = makeSectionedTab(appearanceTab);
-        tabs->addTab(appearanceTab, tr("Appearance"));
+        auto [appearanceContent, appearanceContentLayout] =
+            addSection(tr("Appearance"), QStringLiteral(":/assets/eye-show.svg"));
 
-        //  Section: General
-        addSectionHeader(appearanceContent, appearanceContentLayout, tr("General"));
-        auto [generalCard, generalLayout] = addSectionCard(appearanceContent, appearanceContentLayout);
-
-        //  Theme
-        {
-            auto [row, rl] = makeSettingRow(generalCard,
-                                            tr("Theme"),
-                                            tr("Choose the color scheme for the app."));
-            m_themeCombo = new StyledComboBox(row);
-            // In the order of the THEME_IDX_* constants.
-            m_themeCombo->addItem(tr("System Settings"));
-            m_themeCombo->addItem(tr("Dark"));
-            m_themeCombo->addItem(tr("Light"));
-
-            {
-                const AppConfig::Theme t = AppConfig::instance().theme();
-                const int idx = (t == AppConfig::Theme::Dark)  ? THEME_IDX_DARK  :
-                                (t == AppConfig::Theme::Light) ? THEME_IDX_LIGHT : THEME_IDX_SYSTEM;
-                m_themeCombo->setCurrentIndex(idx);
-            }
-
-            connect(m_themeCombo, &QComboBox::currentIndexChanged, this, [this](const int idx)
-            {
-                const AppConfig::Theme t = (idx == THEME_IDX_DARK)  ? AppConfig::Theme::Dark  :
-                                           (idx == THEME_IDX_LIGHT) ? AppConfig::Theme::Light :
-                                                                       AppConfig::Theme::System;
-                AppConfig::instance().setTheme(t);
-                ThemeManager::apply(t);
-            });
-
-            rl->addWidget(m_themeCombo);
-            generalLayout->addWidget(row);
-            addQuickSetting({.id = QuickSettingIds::THEME, .label = tr("Theme"),
-                             .section = Section::Appearance, .kind = Kind::Combo, .row = row,
-                             .control = m_themeCombo});
-        }
+        //  Section: Theme
+        addSectionHeader(appearanceContent, appearanceContentLayout, tr("Theme"));
+        auto [themeCard, themeLayout] = addSectionCard(appearanceContent, appearanceContentLayout);
+        addThemeRow(themeCard, themeLayout);
 
         //  Section: Globe
         addSectionHeader(appearanceContent, appearanceContentLayout, tr("Globe"));
@@ -1061,6 +1256,7 @@ void SettingsPage::buildAppearanceTab(QTabWidget* tabs)
             });
 
             rl->addWidget(m_globeCombo);
+            fitRow(rl, m_globeCombo);
             globeLayout->addWidget(row);
             addQuickSetting({.id = QuickSettingIds::GLOBE_ANIMATION, .label = tr("Globe Animation"),
                              .section = Section::Appearance, .kind = Kind::Combo, .row = row,
@@ -1148,19 +1344,14 @@ void SettingsPage::buildAppearanceTab(QTabWidget* tabs)
                 ToastNotification::popup(this, tr("Quick settings restored to their defaults."));
             });
             rl->addWidget(restoreBtn);
+            fitRow(rl, restoreBtn);
             mainPageLayout->addWidget(row);
         }
 
-        //  Plus Members Only divider: a free account has no dropdowns to show
-        m_appearancePlusDivider = new PlusDivider(appearanceContent);
-        connect(m_appearancePlusDivider, &PlusDivider::expandedChanged, this, &SettingsPage::updatePlusSectionState);
-        appearanceContentLayout->addWidget(m_appearancePlusDivider);
-
-        m_appearancePlusSection = new QWidget(appearanceContent);
-        QVBoxLayout* appearancePlusLayout = new QVBoxLayout(m_appearancePlusSection);
-        appearancePlusLayout->setContentsMargins(0, 0, 0, 0);
-        appearancePlusLayout->setSpacing(PAGE_LAYOUT_SPACING);
-        appearanceContentLayout->addWidget(m_appearancePlusSection);
+        //  Plus-only: a free account has no dropdowns to show
+        QVBoxLayout* appearancePlusLayout = nullptr;
+        std::tie(m_appearancePlusDivider, m_appearancePlusSection, appearancePlusLayout) =
+            addPlusSection(appearanceContent, appearanceContentLayout);
 
         //  Section: Main Page Dropdowns
         addSectionHeader(m_appearancePlusSection, appearancePlusLayout, tr("Main Page Dropdowns"));
@@ -1238,51 +1429,187 @@ QString SettingsPage::globeDescription()
               "country you connect to. Off removes it.");
 }
 
-// VPN tab: everything applied through `protonvpn config set`.
-void SettingsPage::buildVpnTab(QTabWidget* tabs)
+// The theme: a tile for each, with a small picture of it. The combo box the
+// tiles set stays hidden: it is what applies the theme, and what the quick
+// settings copy as they do any other setting.
+void SettingsPage::addThemeRow(QWidget* card, QVBoxLayout* cardLayout)
 {
-    // ============================================================
-    // TAB 3 – VPN
-    // ============================================================
-    QWidget* vpnTab = new QWidget();
-    auto [vpnCard, vpnCardLayout] = makeTabCard(vpnTab);
-    m_vpnCard = vpnCard;
+    using Section = QuickSettingSource::Section;
+    using Kind = QuickSettingSource::Kind;
+    QWidget* row = new QWidget(card);
+    QVBoxLayout* rowLayout = new QVBoxLayout(row);
+    rowLayout->setContentsMargins(SETTING_ROW_H_MARGIN, SETTING_ROW_V_MARGIN, SETTING_ROW_H_MARGIN, SETTING_ROW_V_MARGIN);
+    rowLayout->setSpacing(THEME_ROW_SPACING);
+    QLabel* desc = new QLabel(tr("Choose the color scheme for the app. System follows your desktop's choice of "
+                                 "light or dark."), row);
+    desc->setObjectName(QStringLiteral("settingsDesc"));
+    desc->setWordWrap(true);
+    rowLayout->addWidget(desc);
+
+    m_themeCombo = new StyledComboBox(row);
+    // In the order of the THEME_IDX_* constants.
+    m_themeCombo->addItem(tr("System Settings"));
+    m_themeCombo->addItem(tr("Dark"));
+    m_themeCombo->addItem(tr("Light"));
+    m_themeCombo->hide();
+
+    struct Tile
+    {
+        ThemePreview::Look look;
+        int index;
+        QString name;
+    };
+    const Tile tiles[] = {
+        {.look = ThemePreview::Look::System, .index = THEME_IDX_SYSTEM, .name = tr("System")},
+        {.look = ThemePreview::Look::Dark, .index = THEME_IDX_DARK, .name = tr("Dark")},
+        {.look = ThemePreview::Look::Light, .index = THEME_IDX_LIGHT, .name = tr("Light")},
+    };
+    QHBoxLayout* tileRow = new QHBoxLayout();
+    tileRow->setSpacing(THEME_TILE_SPACING);
+    m_themeTiles = new QButtonGroup(this);
+    m_themeTiles->setExclusive(true);
+    for (const Tile& tile : tiles)
+    {
+        QPushButton* button = new QPushButton(row);
+        button->setObjectName(QStringLiteral("themeTile"));
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setAccessibleName(tile.name);
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        button->setMinimumWidth(THEME_TILE_MIN_WIDTH);
+        button->setMaximumWidth(THEME_TILE_MAX_WIDTH);
+        QVBoxLayout* tileLayout = new QVBoxLayout(button);
+        tileLayout->setContentsMargins(THEME_TILE_PADDING, THEME_TILE_PADDING, THEME_TILE_PADDING, THEME_TILE_PADDING);
+        tileLayout->setSpacing(THEME_TILE_PADDING);
+        tileLayout->addWidget(new ThemePreview(tile.look, button));
+        QLabel* name = new QLabel(tile.name, button);
+        name->setObjectName(QStringLiteral("themeTileLabel"));
+        name->setAlignment(Qt::AlignCenter);
+        name->setAttribute(Qt::WA_TransparentForMouseEvents);
+        tileLayout->addWidget(name);
+        // A button sizes itself to its own text, of which it has none.
+        button->setMinimumHeight(tileLayout->sizeHint().height());
+        connect(button, &QAbstractButton::toggled, name, [name](const bool checked)
+        {
+            setStyleProperty(name, "selected", checked);
+        });
+        m_themeTiles->addButton(button, tile.index);
+        tileRow->addWidget(button, 1);
+    }
+    tileRow->addStretch();
+    rowLayout->addLayout(tileRow);
 
     {
-        QScrollArea* scroll = vpnTab->findChild<QScrollArea*>();
-        scroll->takeWidget();
-        QWidget* wrapper = new QWidget();
-        QVBoxLayout* wl = new QVBoxLayout(wrapper);
-        wl->setContentsMargins(0, WRAPPER_TOP_MARGIN, 0, 0);
-        wl->setSpacing(0);
-        // The card ends with its last row; what is left of the tab stays empty.
-        wl->addWidget(vpnCard);
-        wl->addStretch(1);
-        scroll->setWidget(wrapper);
-        scroll->setWidgetResizable(true);
+        const AppConfig::Theme t = AppConfig::instance().theme();
+        const int idx = (t == AppConfig::Theme::Dark)  ? THEME_IDX_DARK  :
+                        (t == AppConfig::Theme::Light) ? THEME_IDX_LIGHT : THEME_IDX_SYSTEM;
+        m_themeCombo->setCurrentIndex(idx);
+        m_themeTiles->button(idx)->setChecked(true);
     }
 
+    connect(m_themeTiles, &QButtonGroup::idClicked, m_themeCombo, &QComboBox::setCurrentIndex);
+    connect(m_themeCombo, &QComboBox::currentIndexChanged, this, [this](const int idx)
     {
-        QVBoxLayout* vpnPageLayout = qobject_cast<QVBoxLayout*>(vpnTab->layout());
-        m_statusLabel = new QLabel(vpnTab);
-        m_statusLabel->setAlignment(Qt::AlignCenter);
-        m_statusLabel->setObjectName(QStringLiteral("settingsStatusLabel"));
-        m_statusLabel->setVisible(false);
-        vpnPageLayout->insertWidget(0, m_statusLabel);
-    }
+        QAbstractButton* tile = m_themeTiles->button(idx);
+        if (tile != nullptr)
+        {
+            tile->setChecked(true);
+        }
+        const AppConfig::Theme t = (idx == THEME_IDX_DARK)  ? AppConfig::Theme::Dark  :
+                                   (idx == THEME_IDX_LIGHT) ? AppConfig::Theme::Light :
+                                                               AppConfig::Theme::System;
+        AppConfig::instance().setTheme(t);
+        ThemeManager::apply(t);
+    });
 
+    cardLayout->addWidget(row);
+    addQuickSetting({.id = QuickSettingIds::THEME, .label = tr("Theme"), .section = Section::Appearance,
+                     .kind = Kind::Combo, .row = row, .control = m_themeCombo});
+}
+
+// The app's logo, name and version, and the button that opens About.
+void SettingsPage::addAboutRow(QWidget* card, QVBoxLayout* cardLayout)
+{
+    auto [row, rowLayout] = makeSettingRow(card, QString(), QString());
+    // In place of the usual name and description.
+    QLayoutItem* textItem = rowLayout->takeAt(0);
+    delete textItem->widget();
+    delete textItem;
+
+    QHBoxLayout* identity = new QHBoxLayout();
+    identity->setSpacing(ABOUT_SPACING);
+    QLabel* logo = new QLabel(row);
+    logo->setPixmap(GeoUtils::svgPixmap(QStringLiteral(":/assets/proton-vpn-sign.svg"), ABOUT_LOGO_SIZE));
+    identity->addWidget(logo, 0, Qt::AlignVCenter);
+    QVBoxLayout* nameColumn = new QVBoxLayout();
+    nameColumn->setSpacing(ABOUT_NAME_SPACING);
+    QLabel* name = new QLabel(tr("ProtonVPN Qt App"), row);
+    name->setObjectName(QStringLiteral("aboutName"));
+    nameColumn->addWidget(name);
+    const AppVersion::Info& version = AppVersion::embedded();
+    const QString tagline = version.appVersion.isEmpty() == true
+        ? tr("An unofficial front-end for the Proton VPN CLI")
+        : tr("Version %1 · An unofficial front-end for the Proton VPN CLI").arg(version.fullVersion());
+    QLabel* details = new QLabel(tagline, row);
+    details->setObjectName(QStringLiteral("settingsDesc"));
+    details->setWordWrap(true);
+    nameColumn->addWidget(details);
+    identity->addLayout(nameColumn, 1);
+    rowLayout->addLayout(identity, 1);
+
+    QPushButton* aboutBtn = new QPushButton(tr("About"), row);
+    aboutBtn->setObjectName(QStringLiteral("secondaryButton"));
+    aboutBtn->setCursor(Qt::PointingHandCursor);
+    aboutBtn->setToolTip(tr("Versions, licenses and credits"));
+    connect(aboutBtn, &QPushButton::clicked, this, [this]()
     {
-        m_refreshBtn = new QPushButton(tr("↻ Refresh"), vpnTab);
-        m_refreshBtn->setObjectName(QStringLiteral("refreshOverlayButton"));
-        m_refreshBtn->setFixedHeight(REFRESH_BTN_HEIGHT);
-        connect(m_refreshBtn, &QPushButton::clicked, this, &SettingsPage::refresh);
-        m_refreshBtn->raise();
+        AboutDialog dialog(m_installedCliVersion, this);
+        dialog.exec();
+    });
+    rowLayout->addWidget(aboutBtn);
+    fitRow(rowLayout, aboutBtn);
+    cardLayout->addWidget(row);
+}
 
-        m_vpnTabWidget = vpnTab;
-        vpnTab->installEventFilter(this);
+// static
+QString SettingsPage::cliNote()
+{
+    return tr("These are the Proton VPN CLI's own settings: the app reads and changes them through the CLI, so "
+              "they also apply when you use it directly.");
+}
+
+// VPN section: everything applied through `protonvpn config set`.
+void SettingsPage::buildVpnSection()
+{
+    auto [vpnColumn, vpnColumnLayout] = addSection(tr("VPN"), QStringLiteral(":/assets/power.svg"));
+
+    //  Where these settings live, and the button that reads them again. The
+    //  note also shows the progress while they are read (see setLoading()).
+    {
+        QHBoxLayout* noteRow = new QHBoxLayout();
+        noteRow->setSpacing(NOTE_SPACING);
+        m_statusLabel = new QLabel(cliNote(), vpnColumn);
+        m_statusLabel->setObjectName(QStringLiteral("settingsDesc"));
+        m_statusLabel->setWordWrap(true);
+        noteRow->addWidget(m_statusLabel, 1);
+        m_refreshBtn = new QToolButton(vpnColumn);
+        m_refreshBtn->setObjectName(QStringLiteral("refreshButton"));
+        m_refreshBtn->setText(QStringLiteral("↻"));
+        m_refreshBtn->setToolTip(tr("Read the settings from the CLI again"));
+        m_refreshBtn->setFixedSize(HEADER_BUTTON_SIZE, HEADER_BUTTON_SIZE);
+        m_refreshBtn->setCursor(Qt::PointingHandCursor);
+        connect(m_refreshBtn, &QToolButton::clicked, this, &SettingsPage::refresh);
+        noteRow->addWidget(m_refreshBtn, 0, Qt::AlignTop);
+        vpnColumnLayout->addLayout(noteRow);
     }
 
-    tabs->addTab(vpnTab, tr("VPN"));
+    // Everything else, disabled while the VPN connects or disconnects.
+    m_vpnCard = new QWidget(vpnColumn);
+    QVBoxLayout* vpnLayout = new QVBoxLayout(m_vpnCard);
+    vpnLayout->setContentsMargins(0, SECTION_GAP, 0, 0);
+    vpnLayout->setSpacing(SECTION_SPACING);
+    vpnColumnLayout->addWidget(m_vpnCard);
+    vpnColumnLayout->addStretch();
 
     m_cliControls = new CliSettingControls(m_manager, this);
     connect(m_cliControls, &CliSettingControls::reconnectStarted, this, [this]()
@@ -1304,19 +1631,22 @@ void SettingsPage::buildVpnTab(QTabWidget* tabs)
         return row;
     };
 
+    //  Section: Connection
+    addSectionHeader(m_vpnCard, vpnLayout, tr("Connection"));
+    auto [connectionCard, connectionLayout] = addSectionCard(m_vpnCard, vpnLayout);
     bool vpnFirst = true;
     auto addVpn = [&](QWidget* w)
     {
         if (vpnFirst == false)
         {
-            addDivider(vpnCardLayout, vpnCard);
+            addDivider(connectionLayout, connectionCard);
         }
         vpnFirst = false;
-        vpnCardLayout->addWidget(w);
+        connectionLayout->addWidget(w);
     };
 
     //  IPv6
-    addVpn(offer(makeToggleRow(vpnCard,
+    addVpn(offer(makeToggleRow(connectionCard,
                                tr("IPv6"),
                                tr("Enable IPv6 support over the VPN tunnel."),
                                QStringLiteral("ipv6"),
@@ -1326,7 +1656,7 @@ void SettingsPage::buildVpnTab(QTabWidget* tabs)
 
     //  Kill Switch
     {
-        QWidget* ksContainer = new QWidget(vpnCard);
+        QWidget* ksContainer = new QWidget(connectionCard);
         QVBoxLayout* ksVLayout = new QVBoxLayout(ksContainer);
         ksVLayout->setContentsMargins(0, 0, 0, 0);
         ksVLayout->setSpacing(0);
@@ -1446,31 +1776,25 @@ void SettingsPage::buildVpnTab(QTabWidget* tabs)
                          .section = Section::Vpn, .row = ksRow, .control = m_killSwitchToggle});
     }
 
-    //  Plus Members Only divider
-    addDivider(vpnCardLayout, vpnCard);
-    m_plusDivider = new PlusDivider(vpnCard);
-    connect(m_plusDivider, &PlusDivider::expandedChanged, this, &SettingsPage::updatePlusSectionState);
-    vpnCardLayout->addWidget(m_plusDivider);
-
-    m_plusSection = new QWidget(vpnCard);
-    QVBoxLayout* plusLayout = new QVBoxLayout(m_plusSection);
-    plusLayout->setContentsMargins(0, 0, 0, 0);
-    plusLayout->setSpacing(0);
-    vpnCardLayout->addWidget(m_plusSection);
+    //  Plus-only: NAT type, VPN Accelerator and NetShield
+    QVBoxLayout* plusSectionLayout = nullptr;
+    std::tie(m_plusDivider, m_plusSection, plusSectionLayout) = addPlusSection(m_vpnCard, vpnLayout);
+    addSectionHeader(m_plusSection, plusSectionLayout, tr("Features"));
+    auto [plusCard, plusLayout] = addSectionCard(m_plusSection, plusSectionLayout);
 
     bool plusFirst = true;
     auto addPlus = [&](QWidget* w)
     {
         if (plusFirst == false)
         {
-            addDivider(plusLayout, m_plusSection);
+            addDivider(plusLayout, plusCard);
         }
         plusFirst = false;
         plusLayout->addWidget(w);
     };
 
     //  NAT Type
-    addPlus(offer(makeComboRow(m_plusSection,
+    addPlus(offer(makeComboRow(plusCard,
                                tr("NAT Type"),
                                tr("Controls how the VPN server maps your connection. "
                                   "<b>Strict (Type 3)</b> is the default and best for privacy. "
@@ -1485,14 +1809,14 @@ void SettingsPage::buildVpnTab(QTabWidget* tabs)
                   QuickSettingIds::NAT_TYPE, tr("NAT Type"), Kind::Combo, true));
 
     //  VPN Accelerator
-    addPlus(offer(makeToggleRow(m_plusSection,
+    addPlus(offer(makeToggleRow(plusCard,
                                 tr("VPN Accelerator"),
                                 tr("Boost connection speeds using advanced protocol techniques."),
                                 QStringLiteral("vpn-accelerator")),
                   QuickSettingIds::VPN_ACCELERATOR, tr("VPN Accelerator"), Kind::Toggle, true));
 
     //  NetShield
-    addPlus(offer(makeComboRow(m_plusSection,
+    addPlus(offer(makeComboRow(plusCard,
                                tr("NetShield Ad-blocker"),
                                tr("Block malware, ads, and trackers at the DNS level."),
                                QStringLiteral("netshield"),
@@ -1509,33 +1833,31 @@ void SettingsPage::buildVpnTab(QTabWidget* tabs)
                   QuickSettingIds::NETSHIELD, tr("NetShield"), Kind::Combo, true));
 
     //  Advanced (collapsed until opened)
-    CollapsibleSection* advanced = addAdvancedSection(vpnCard, vpnCardLayout, /*inCard=*/true);
+    CollapsibleSection* advanced = addAdvancedSection(m_vpnCard, vpnLayout,
+                                                      tr("Crash reports, port forwarding and custom DNS"));
     QWidget* advancedContent = advanced->content();
     QVBoxLayout* advancedLayout = advanced->contentLayout();
 
     //  Anonymous Crash Reports
-    advancedLayout->addWidget(offer(
-        makeToggleRow(advancedContent,
+    addSectionHeader(advancedContent, advancedLayout, tr("Diagnostics"));
+    auto [diagnosticsCard, diagnosticsLayout] = addSectionCard(advancedContent, advancedLayout);
+    diagnosticsLayout->addWidget(offer(
+        makeToggleRow(diagnosticsCard,
                       tr("Anonymous Crash Reports"),
                       tr("Send anonymous crash reports to Proton for the VPN CLI tool - not this Qt app."),
                       QStringLiteral("anonymous-crash-reports")),
         QuickSettingIds::CRASH_REPORTS, tr("Crash Reports"), Kind::Toggle, false));
 
     //  The advanced settings only Plus members can change
-    addDivider(advancedLayout, advancedContent);
-    m_advancedPlusDivider = new PlusDivider(advancedContent);
-    connect(m_advancedPlusDivider, &PlusDivider::expandedChanged, this, &SettingsPage::updatePlusSectionState);
-    advancedLayout->addWidget(m_advancedPlusDivider);
-
-    m_advancedPlusSection = new QWidget(advancedContent);
-    QVBoxLayout* advancedPlusLayout = new QVBoxLayout(m_advancedPlusSection);
-    advancedPlusLayout->setContentsMargins(0, 0, 0, 0);
-    advancedPlusLayout->setSpacing(0);
-    advancedLayout->addWidget(m_advancedPlusSection);
+    QVBoxLayout* advancedPlusSectionLayout = nullptr;
+    std::tie(m_advancedPlusDivider, m_advancedPlusSection, advancedPlusSectionLayout) =
+        addPlusSection(advancedContent, advancedLayout);
+    addSectionHeader(m_advancedPlusSection, advancedPlusSectionLayout, tr("Network"));
+    auto [networkCard, advancedPlusLayout] = addSectionCard(m_advancedPlusSection, advancedPlusSectionLayout);
 
     //  Port Forwarding
     {
-        QWidget* pfRow = makeToggleRow(m_advancedPlusSection,
+        QWidget* pfRow = makeToggleRow(networkCard,
                                        tr("Port Forwarding"),
                                        tr("Bypass firewalls to connect to P2P servers and devices in your local network. "
                                           "<a href='https://protonvpn.com/support/port-forwarding'>Learn more</a>"),
@@ -1564,7 +1886,7 @@ void SettingsPage::buildVpnTab(QTabWidget* tabs)
                          .section = Section::Vpn, .row = pfRow, .control = m_portForwardingToggle,
                          .plusOnly = true});
 
-        m_settingsPortRow = new QWidget(m_advancedPlusSection);
+        m_settingsPortRow = new QWidget(networkCard);
         m_settingsPortRow->setObjectName(QStringLiteral("settingsPortRow"));
         QHBoxLayout* portRowLayout = new QHBoxLayout(m_settingsPortRow);
         portRowLayout->setContentsMargins(PORT_ROW_H_MARGIN, 0, PORT_ROW_H_MARGIN, PORT_ROW_BOT_MARGIN);
@@ -1657,9 +1979,9 @@ void SettingsPage::buildVpnTab(QTabWidget* tabs)
 
     //  Custom DNS
     {
-        addDivider(advancedPlusLayout, m_advancedPlusSection);
+        addDivider(advancedPlusLayout, networkCard);
 
-        auto [dnsRow, dnsRl] = makeSettingRow(m_advancedPlusSection,
+        auto [dnsRow, dnsRl] = makeSettingRow(networkCard,
                                               tr("Custom DNS"),
                                               tr("Override the VPN DNS with your own resolver(s). "
                                                  "Separate multiple addresses with a comma."));
@@ -1669,7 +1991,7 @@ void SettingsPage::buildVpnTab(QTabWidget* tabs)
         dnsRl->addWidget(m_dnsToggle);
         advancedPlusLayout->addWidget(dnsRow);
 
-        QWidget* dnsAddrRow = new QWidget(m_advancedPlusSection);
+        QWidget* dnsAddrRow = new QWidget(networkCard);
         m_dnsAddrRow = dnsAddrRow;
         dnsAddrRow->setVisible(false);
         QHBoxLayout* dnsAddrRl = new QHBoxLayout(dnsAddrRow);
@@ -1760,9 +2082,6 @@ void SettingsPage::updateAutoConnectServerButton() const
     const QString key = AppConfig::instance().autoConnectServer();
     const QString name = StartupServerDialog::displayName(key);
     m_autoConnectServerButton->ensurePolished();
-    const QString shown = m_autoConnectServerButton->fontMetrics().elidedText(name, Qt::ElideRight,
-                                                                             SERVER_BUTTON_TEXT_MAX_WIDTH);
-    m_autoConnectServerButton->setText(shown);
 
     const QIcon flag = StartupServerDialog::icon(key);
     if (flag.isNull() == true)
@@ -1779,6 +2098,13 @@ void SettingsPage::updateAutoConnectServerButton() const
         painter.end();
         m_autoConnectServerButton->setIcon(QIcon(icon));
     }
+
+    // The name in what the button's flag and padding leave of its room.
+    const QFontMetrics metrics = m_autoConnectServerButton->fontMetrics();
+    const int around = m_autoConnectServerButton->sizeHint().width()
+                     - metrics.horizontalAdvance(m_autoConnectServerButton->text());
+    const int textWidth = std::min(SERVER_BUTTON_TEXT_MAX_WIDTH, m_serverButtonRoom - around);
+    m_autoConnectServerButton->setText(metrics.elidedText(name, Qt::ElideRight, textWidth));
     updateAutoConnectServerRow();
 }
 
@@ -1814,34 +2140,48 @@ SettingsPage::SettingsPage(VpnManager* manager, NatPmpManager* natPmpManager, QW
     : QWidget(parent), m_manager(manager), m_natPmpManager(natPmpManager)
 {
     QVBoxLayout* outerLayout = new QVBoxLayout(this);
-    outerLayout->setContentsMargins(OUTER_LAYOUT_MARGIN, OUTER_LAYOUT_MARGIN,
-                                    OUTER_LAYOUT_MARGIN, OUTER_LAYOUT_MARGIN);
-    outerLayout->setSpacing(OUTER_LAYOUT_SPACING);
+    outerLayout->setContentsMargins(0, 0, 0, 0);
+    outerLayout->setSpacing(0);
 
-    QLabel* titleLabel = new QLabel(tr("Settings"), this);
+    // The title and, in a narrow window, the section switcher under it: in a
+    // column like the sections', so they line up with the cards.
+    QWidget* top = new QWidget(this);
+    m_topRow = new QHBoxLayout(top);
+    m_topRow->setContentsMargins(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN, SECTION_GAP);
+    m_topColumn = new QWidget(top);
+    m_topRow->addWidget(m_topColumn);
+    m_topLayout = new QVBoxLayout(m_topColumn);
+    m_topLayout->setContentsMargins(0, 0, 0, 0);
+    m_topLayout->setSpacing(TITLE_SPACING);
+    QLabel* titleLabel = new QLabel(tr("Settings"), m_topColumn);
     titleLabel->setObjectName(QStringLiteral("sectionTitle"));
-    outerLayout->addWidget(titleLabel);
+    m_topLayout->addWidget(titleLabel);
+    outerLayout->addWidget(top);
 
-    QHBoxLayout* bodyLayout = new QHBoxLayout();
-    bodyLayout->setContentsMargins(0, 0, 0, 0);
-    bodyLayout->setSpacing(OUTER_LAYOUT_SPACING);
-    outerLayout->addLayout(bodyLayout, 1);
+    m_bodyLayout = new QHBoxLayout();
+    m_bodyLayout->setContentsMargins(0, 0, 0, 0);
+    m_bodyLayout->setSpacing(0);
+    outerLayout->addLayout(m_bodyLayout, 1);
 
-    // The wide layout's section list; filled in below, once the tabs exist.
+    // The section switcher; addSection() gives it a button for each section,
+    // and setWideLayout() puts it in place.
     m_nav = new QWidget(this);
-    m_nav->setFixedWidth(WIDE_NAV_WIDTH);
-    m_nav->setVisible(false);
-    bodyLayout->addWidget(m_nav);
+    m_nav->setObjectName(QStringLiteral("settingsNav"));
+    m_nav->setAttribute(Qt::WA_StyledBackground);
+    m_navLayout = new QBoxLayout(QBoxLayout::LeftToRight, m_nav);
+    m_navLayout->setSpacing(NAV_SPACING);
+    m_navGroup = new QButtonGroup(this);
+    m_navGroup->setExclusive(true);
 
-    QTabWidget* tabs = new QTabWidget(this);
-    tabs->setObjectName(QStringLiteral("settingsTabs"));
-    m_tabs = tabs;
-    bodyLayout->addWidget(tabs, 1);
+    m_sections = new QStackedWidget(this);
+    m_bodyLayout->addWidget(m_sections, 1);
 
-    buildAppTab(tabs);
-    buildAppearanceTab(tabs);
-    buildVpnTab(tabs);
+    buildVpnSection();
+    buildAppSection();
+    buildAppearanceSection();
     buildSectionNav();
+    setWideLayout(false);
+    markContainers(this);
 
     updatePlusSectionState();
 
@@ -1911,90 +2251,66 @@ SettingsPage::SettingsPage(VpnManager* manager, NatPmpManager* natPmpManager, QW
 // SettingsPage slots
 // ============================================================
 
-// One button per tab, for the wide layout's section list.
+// Each button shows its section, and the section shown checks its button.
 void SettingsPage::buildSectionNav()
 {
-    QVBoxLayout* navLayout = new QVBoxLayout(m_nav);
-    navLayout->setContentsMargins(0, 0, 0, 0);
-    navLayout->setSpacing(WIDE_NAV_SPACING);
-
-    m_navGroup = new QButtonGroup(this);
-    m_navGroup->setExclusive(true);
-    for (int i = 0; i < m_tabs->count(); ++i)
-    {
-        QPushButton* button = new QPushButton(m_tabs->tabText(i), m_nav);
-        button->setObjectName(QStringLiteral("settingsNavButton"));
-        button->setCheckable(true);
-        button->setCursor(Qt::PointingHandCursor);
-        button->setChecked(i == m_tabs->currentIndex());
-        m_navGroup->addButton(button, i);
-        navLayout->addWidget(button);
-    }
-    navLayout->addStretch();
-
-    connect(m_navGroup, &QButtonGroup::idClicked, m_tabs, &QTabWidget::setCurrentIndex);
-    connect(m_tabs, &QTabWidget::currentChanged, this, [this](const int index)
+    connect(m_navGroup, &QButtonGroup::idClicked, m_sections, &QStackedWidget::setCurrentIndex);
+    connect(m_sections, &QStackedWidget::currentChanged, this, [this](const int index)
     {
         QAbstractButton* button = m_navGroup->button(index);
         if (button != nullptr)
         {
             button->setChecked(true);
         }
+        // Its rows were last fitted to another section's width.
+        fitRows();
     });
-
-    // Each tab's content sits in the middle of its pane once it stops growing.
-    const QList<QScrollArea*> scrollAreas = m_tabs->findChildren<QScrollArea*>();
-    for (QScrollArea* scroll : scrollAreas)
-    {
-        scroll->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
-    }
 }
 
+// The section switcher as a list beside the sections, or as a segmented
+// control under the title.
 void SettingsPage::setWideLayout(const bool wide)
 {
     if (m_wideLayout == wide) return;
     m_wideLayout = wide;
 
-    m_nav->setVisible(wide);
-    m_tabs->tabBar()->setVisible(wide == false);
-    // The pane is drawn with square top corners to meet the tab bar.
-    setStyleProperty(m_tabs, "wide", wide);
-
-    const QList<QScrollArea*> scrollAreas = m_tabs->findChildren<QScrollArea*>();
-    for (const QScrollArea* scroll : scrollAreas)
+    if (wide == true)
     {
-        if (scroll->widget() != nullptr)
-        {
-            scroll->widget()->setMaximumWidth(wide == true ? WIDE_CONTENT_MAX_WIDTH : QWIDGETSIZE_MAX);
-        }
+        m_topLayout->removeWidget(m_nav);
+        m_bodyLayout->insertWidget(0, m_nav, 0, Qt::AlignTop);
+        m_nav->setFixedWidth(WIDE_NAV_WIDTH);
+        m_navLayout->setDirection(QBoxLayout::TopToBottom);
+        m_navLayout->setContentsMargins(0, 0, 0, 0);
+        m_topColumn->setMaximumWidth(QWIDGETSIZE_MAX);
     }
-    // Once the content has its new width.
-    QTimer::singleShot(0, this, &SettingsPage::positionRefreshButton);
+    else
+    {
+        m_bodyLayout->removeWidget(m_nav);
+        m_topLayout->addWidget(m_nav);
+        m_nav->setMinimumWidth(0);
+        m_nav->setMaximumWidth(QWIDGETSIZE_MAX);
+        m_navLayout->setDirection(QBoxLayout::LeftToRight);
+        m_navLayout->setContentsMargins(NAV_PADDING, NAV_PADDING, NAV_PADDING, NAV_PADDING);
+        m_topColumn->setMaximumWidth(CONTENT_MAX_WIDTH);
+    }
+
+    setStyleProperty(m_nav, "wide", wide);
+    const QList<QAbstractButton*> buttons = m_navGroup->buttons();
+    for (QAbstractButton* button : buttons)
+    {
+        button->setIcon(wide == true ? m_navIcons.value(m_navGroup->id(button)) : QIcon());
+        // Their look depends on the switcher's.
+        button->style()->unpolish(button);
+        button->style()->polish(button);
+    }
+    // Once the sections have their new width.
+    QTimer::singleShot(0, this, &SettingsPage::fitRows);
 }
 
 void SettingsPage::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
     setWideLayout(width() >= WIDE_LAYOUT_MIN_WIDTH);
-}
-
-// Keeps the floating Refresh button at the top-right of the VPN tab's
-// settings, which in the wide layout end before the tab does.
-void SettingsPage::positionRefreshButton() const
-{
-    if (m_vpnTabWidget == nullptr || m_refreshBtn == nullptr) return;
-
-    int rightEdge = m_vpnTabWidget->width();
-    const QScrollArea* scroll = m_vpnTabWidget->findChild<QScrollArea*>();
-    if (scroll != nullptr && scroll->widget() != nullptr)
-    {
-        const QWidget* content = scroll->widget();
-        rightEdge = qMin(rightEdge, content->mapTo(m_vpnTabWidget, QPoint(content->width(), 0)).x());
-    }
-    const int btnW = m_refreshBtn->sizeHint().width();
-    m_refreshBtn->setGeometry(rightEdge - btnW - REFRESH_OVERLAY_MARGIN,
-                              REFRESH_OVERLAY_MARGIN, btnW, REFRESH_BTN_HEIGHT);
-    m_refreshBtn->raise();
 }
 
 void SettingsPage::refresh()
@@ -2005,25 +2321,15 @@ void SettingsPage::refresh()
 
 bool SettingsPage::eventFilter(QObject* obj, QEvent* event)
 {
-    // Keep the floating Refresh button anchored to the top-right of the VPN tab.
-    if (obj == m_vpnTabWidget && m_refreshBtn != nullptr
-        && (event->type() == QEvent::Resize || event->type() == QEvent::Show))
+    // The section shown changed width: the window, or its scroll bar coming or going.
+    if (event->type() == QEvent::Resize)
     {
-        positionRefreshButton();
-    }
-
-    // Fire the About dialog when the user clicks the About nav row.
-    if (obj == m_aboutRow && event->type() == QEvent::MouseButtonRelease)
-    {
-        QMouseEvent* me = static_cast<QMouseEvent*>(event);
-        if (me->button() == Qt::LeftButton
-            && m_aboutRow->rect().contains(me->position().toPoint()))
+        const QScrollArea* scroll = qobject_cast<QScrollArea*>(m_sections->currentWidget());
+        if (scroll != nullptr && obj == scroll->viewport())
         {
-            AboutDialog dlg(m_installedCliVersion, this);
-            dlg.exec();
+            fitRows();
         }
     }
-
     return QWidget::eventFilter(obj, event);
 }
 
@@ -2038,6 +2344,9 @@ void SettingsPage::updatePlusSectionState() const
         if (section == nullptr || divider == nullptr) return;
         divider->setVisible(isFree);
         section->setVisible(isFree == false || divider->isExpanded() == true);
+        // Room under the divider; without it, the gap before the settings is
+        // the usual one before a section.
+        section->layout()->setContentsMargins(0, isFree == true ? SECTION_SPACING : 0, 0, 0);
         section->setEnabled(isFree == false);
         if (isFree == true)
         {
@@ -2064,17 +2373,16 @@ void SettingsPage::updatePlusSectionState() const
 void SettingsPage::setLoading(const bool loading)
 {
     m_refreshBtn->setEnabled(loading == false);
-    m_refreshBtn->setText(loading == true ? tr("Loading\u2026") : tr("↻ Refresh"));
-    m_statusLabel->setVisible(loading);
     if (loading == true)
     {
         m_spinnerFrame = 0;
-        m_statusLabel->setText(tr("\u28cb Loading settings\u2026"));
+        m_statusLabel->setText(tr("%1 Loading settings\u2026").arg(QString::fromUtf8(kSpinnerFrames[0])));
         m_spinnerTimer->start();
     }
     else
     {
         m_spinnerTimer->stop();
+        m_statusLabel->setText(cliNote());
 
         if (m_vpnCard != nullptr)
         {
