@@ -288,6 +288,7 @@ void VpnManager::applyStatusFields(const QMap<QString, QString>& fields)
             emit connectionCountryKnown(countryCode);
         }
         DBG_POLL(QStringLiteral("Connected server is \"%1\".").arg(m_connectedServer));
+        emit connectedServerLearned(m_connectedServer);
     }
 
     if (outcome.stateChanged == true)

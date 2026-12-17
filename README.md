@@ -89,29 +89,29 @@ The Flatpak includes `natpmpc`, so there's nothing to install there. `natpmpc` i
   </tr>
 </table>
 
-### Country List
+### Countries List
 
 <table>
   <tr>
-    <td><img width="562" alt="Country list narrow" src="screenshots/countries-list_narrow-width.png" /></td>
-    <td><img width="626" alt="Country list wide" src="screenshots/countries-list_normal-width.png" /></td>
+    <td><img width="670" alt="Countries list in a narrow window" src="screenshots/countries-list_narrow-width.png" /></td>
+    <td><img width="920" alt="Countries list in a wide window, with the country index" src="screenshots/countries-list_wide.png" /></td>
   </tr>
 </table>
 
 ### Account Page
 
-<img width="626" alt="Account page" src="screenshots/account-page.png" />
+<img width="669" alt="Account page" src="screenshots/account-page.png" />
 
 ### Settings Page
 
 <table>
   <tr>
-    <td><img width="730" alt="Settings: App tab 1" src="screenshots/settings-page_app-tab-1.png" /></td>
-    <td><img width="730" alt="Settings: App tab 2" src="screenshots/settings-page_app-tab-2.png" /></td>
+    <td><img width="669" alt="Settings: App section" src="screenshots/settings-page_app-tab_1.png" /></td>
+    <td><img width="669" alt="Settings: App section (continued)" src="screenshots/settings-page_app-tab_2.png" /></td>
   </tr>
   <tr>
-    <td><img width="730" alt="Settings: Appearance tab" src="screenshots/settings-page_appearance-tab.png" /></td>
-    <td><img width="730" alt="Settings: VPN tab" src="screenshots/settings-page_vpn-tab.png" /></td>
+    <td><img width="669" alt="Settings: Appearance section" src="screenshots/settings-page_appearance-tab.png" /></td>
+    <td><img width="669" alt="Settings: VPN section" src="screenshots/settings-page_vpn-tab.png" /></td>
   </tr>
 </table>
 

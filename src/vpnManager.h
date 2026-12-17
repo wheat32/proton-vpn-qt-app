@@ -134,6 +134,10 @@ signals:
     // Emitted alongside connectionCityKnown with the 2-letter country code
     // extracted from the connected server name (e.g. "US" from "US-NJ#189").
     void connectionCountryKnown(const QString& countryCode);
+    // A connection the app made has learned which server it went to: it is
+    // announced Connected when the CLI's connect returns, and the server only
+    // comes with the next `protonvpn status`. connectedServer() now has it.
+    void connectedServerLearned(const QString& server);
     void countriesReady(const QMap<QString, QString>& countries); // name -> code
     void citiesReady(const QString& countryCode, const QList<QPair<QString, QString>>& cities); // (city, features)
     // The CLI could not list the countries, or a country's cities (not signed

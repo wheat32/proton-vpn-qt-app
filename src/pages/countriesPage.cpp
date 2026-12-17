@@ -374,8 +374,10 @@ CountriesPage::CountriesPage(VpnManager* manager, QWidget* parent, const Mode mo
         m_isFreeUser = type == AccountType::Free;
         updateAction();
     });
-    // Which row says "Connected".
+    // Which row says "Connected". After a connect the app made, the server
+    // is only known a status poll after the Connected state.
     connect(m_manager, &VpnManager::connectionStateChanged, this, &CountriesPage::rebuild);
+    connect(m_manager, &VpnManager::connectedServerLearned, this, &CountriesPage::rebuild);
     connect(&RatingStore::instance(), &RatingStore::changed, this, &CountriesPage::rebuild);
     connect(&FavoritesManager::instance(), &FavoritesManager::changed, this, [this]()
     {
