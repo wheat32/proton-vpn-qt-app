@@ -11,7 +11,8 @@
 // verification when their input is a terminal. Whether the CLI's prompts
 // then arrive on stderr (Python, which never takes the terminal as its
 // controlling one) or on the terminal (behind a bash script, as in the
-// Standalone AppImage), the app must see them. Shells stand in for the CLI.
+// Standalone AppImage, or through flatpak-spawn), the app must see them.
+// Shells stand in for the CLI.
 
 namespace
 {

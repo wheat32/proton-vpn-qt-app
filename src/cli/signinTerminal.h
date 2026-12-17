@@ -12,9 +12,10 @@
 // - A terminal as standard input: CLI 1.2.0 and newer only ask for a human
 //   verification when their input is one. Older CLIs read it just as they
 //   read a pipe. Python, which the CLI is, leaves it at that, and getpass()
-//   behaves as above. A shell does not: started as a session leader, bash
-//   makes its input terminal its controlling one (the Standalone AppImage
-//   starts the CLI with a bash script), and getpass() then prompts on the
+//   behaves as above. Others do not: started as a session leader, bash makes
+//   its input terminal its controlling one (the Standalone AppImage starts
+//   the CLI with a bash script), and so does the host side of flatpak-spawn
+//   for every command the Flatpak runs. getpass() then prompts on the
 //   terminal itself. So the app reads its end of the terminal too (see
 //   readOutput()), and the prompts reach it either way.
 // - SIGINT as by default: VpnManager stops the CLI with it, which the CLI
