@@ -210,6 +210,11 @@ MainWindow::MainWindow(QWidget* parent)
         answering();
         m_manager->useAuthenticatorCode();
     });
+    connect(m_loginPage, &LoginPage::verificationContinueRequested, this, [this, answering]()
+    {
+        answering();
+        m_manager->continueVerification();
+    });
     connect(m_loginPage, &LoginPage::loginCancelRequested, this, [this]()
     {
         m_manager->cancelLogin();

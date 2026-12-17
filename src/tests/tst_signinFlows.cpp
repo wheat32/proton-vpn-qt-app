@@ -31,6 +31,8 @@ private:
         QTest::newRow("1.1.0") << QStringLiteral("1.1.0") << SigninFlowKind::SecurityKey;
         QTest::newRow("1.1.1") << QStringLiteral("1.1.1") << SigninFlowKind::SecurityKey;
         QTest::newRow("1.1.2") << QStringLiteral("1.1.2") << SigninFlowKind::SecurityKey;
+        QTest::newRow("1.1.3") << QStringLiteral("1.1.3") << SigninFlowKind::SecurityKey;
+        QTest::newRow("1.2.0") << QStringLiteral("1.2.0") << SigninFlowKind::SecurityKey;
         QTest::newRow("2.0.0") << QStringLiteral("2.0.0") << SigninFlowKind::SecurityKey;
         QTest::newRow("unreadable") << QString() << SigninFlowKind::SecurityKey;
     }
@@ -114,6 +116,18 @@ private slots:
                  QStringList({WRITE_PASSWORD, SHOW_CODE}));
     }
 
+    void cli120_verificationConversation_showsLinkThenSignsIn()
+    {
+        const std::unique_ptr<SigninFlow> flow = SigninFlows::forCliVersion(QVersionNumber(1, 2, 0));
+        QCOMPARE(describe(flow->begin(USERNAME, PASSWORD)), QStringList{START});
+        QCOMPARE(feed(*flow, {TERMINAL_PASSWORD_PROMPT, TERMINAL_LINE_END, verificationRequest(VERIFICATION_LINK),
+                              VERIFICATION_PROMPT}),
+                 QStringList({WRITE_PASSWORD, showVerification(VERIFICATION_LINK)}));
+        QCOMPARE(describe(flow->continueVerification()), QStringList{WRITE_ENTER});
+        QCOMPARE(feed(*flow, {SIGNED_IN}), QStringList());
+        QCOMPARE(describe(flow->onFinished(EXIT_OK)), QStringList{FINISH_OK});
+    }
+
     //  Names in logs
 
     void signinPromptName_everyPrompt_hasUniqueName()
@@ -127,6 +141,7 @@ private slots:
             SigninPrompt::SecurityKeyChoose,
             SigninPrompt::SecurityKeyRead,
             SigninPrompt::SecurityKeyFailed,
+            SigninPrompt::HumanVerification,
         };
         QSet<QString> names;
         for (const SigninPrompt prompt : prompts)

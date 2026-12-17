@@ -11,6 +11,7 @@
 class StatusMonitor; // cli/statusMonitor.h - forward-declared to keep this
                      // header lightweight; full type used only in vpnManager.cpp.
 class ServerRater;   // rating/serverRater.h
+class QSocketNotifier;
 
 enum class AccountType
 {
@@ -39,6 +40,8 @@ public:
     void retrySecurityKey();
     // Signs in again with an authenticator or recovery code instead of the security key.
     void useAuthenticatorCode();
+    // The human verification was completed in the browser (CLI 1.2.0+).
+    void continueVerification();
     void signOut();
     // Connects, or switches the connection, to a country and city. Asked for
     // while another connect or disconnect is still running, it waits for that
@@ -118,9 +121,10 @@ public:
 signals:
     void installedResult(bool installed);
     void loginStatusResult(bool loggedIn, const QString& username);
-    // Sign-in needs the user: a code, or something about the security key.
-    // `error` is why the previous answer failed, when it did.
-    void signinPrompt(SigninPrompt prompt, const QString& error);
+    // Sign-in needs the user: a code, something about the security key, or a
+    // human verification at `link`. `error` is why the previous answer
+    // failed, when it did.
+    void signinPrompt(SigninPrompt prompt, const QString& error, const QString& link);
     void loginFinished(bool ok, const QString& error);
     void signOutFinished(bool ok);
     void connectionStateChanged(VpnState state, const QString& info);
@@ -170,6 +174,11 @@ private:
     QMap<QString, QString> m_countries;                      // see countries()
     QMap<QString, QList<QPair<QString, QString>>> m_cities;  // see cities()
     QProcess*       m_signinProcess  = nullptr;
+    // The terminal the sign-in CLI reads its answers from (see
+    // startSigninProcess()); NO_SIGNIN_INPUT when there is none.
+    static constexpr int NO_SIGNIN_INPUT = -1;
+    int             m_signinInput    = NO_SIGNIN_INPUT;
+    QSocketNotifier* m_signinOutput  = nullptr; // what the CLI writes to that terminal
     std::unique_ptr<SigninFlow> m_signinFlow; // the conversation with the running `protonvpn signin`
     int             m_signinAttempt  = 0;     // bumped when a sign-in ends, so late replies are ignored
     StatusMonitor*  m_statusMonitor  = nullptr;
@@ -189,6 +198,10 @@ private:
     void startSigninProcess(const QStringList& arguments);
     // Interrupts the running sign-in CLI, if any, and ignores it from then on.
     void stopSigninProcess();
+    // Sends an answer to the sign-in CLI, and closes its terminal (and stops
+    // reading what the CLI writes to it).
+    void writeSigninInput(const QByteArray& bytes) const;
+    void closeSigninInput();
     // Drops the sign-in in progress: its CLI, its flow, and any reply still on its way.
     void endSignin();
     void finishSignin(bool ok, const QString& error);

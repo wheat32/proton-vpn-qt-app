@@ -1459,68 +1459,78 @@ Upgrade your plan to choose any country or city.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="364"/>
+        <location filename="../pages/debugPage.cpp" line="338"/>
+        <source>Human Verification</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../pages/debugPage.cpp" line="339"/>
+        <source>Verification Not Completed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../pages/debugPage.cpp" line="367"/>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="371"/>
+        <location filename="../pages/debugPage.cpp" line="374"/>
         <source>Delete the config file and reset every value to its default.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="377"/>
-        <location filename="../pages/debugPage.cpp" line="384"/>
+        <location filename="../pages/debugPage.cpp" line="380"/>
+        <location filename="../pages/debugPage.cpp" line="387"/>
         <source>Clear All Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="385"/>
+        <location filename="../pages/debugPage.cpp" line="388"/>
         <source>This will delete the config file and reset every setting to its default. The change takes effect immediately in memory.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="424"/>
+        <location filename="../pages/debugPage.cpp" line="427"/>
         <source>Reset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="427"/>
+        <location filename="../pages/debugPage.cpp" line="430"/>
         <source>Reset to default: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="504"/>
+        <location filename="../pages/debugPage.cpp" line="507"/>
         <source>Migrations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="507"/>
+        <location filename="../pages/debugPage.cpp" line="510"/>
         <source>Dry-run tests for one-time upgrade migrations. Set the simulated previous version to control which migrations would fire.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="517"/>
+        <location filename="../pages/debugPage.cpp" line="520"/>
         <source>Simulate previous version:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="526"/>
+        <location filename="../pages/debugPage.cpp" line="529"/>
         <source>Run All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="533"/>
+        <location filename="../pages/debugPage.cpp" line="536"/>
         <source>Migration Test: Run All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="547"/>
+        <location filename="../pages/debugPage.cpp" line="550"/>
         <source>Run Test</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/debugPage.cpp" line="554"/>
+        <location filename="../pages/debugPage.cpp" line="557"/>
         <source>Migration Test: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1724,181 +1734,206 @@ Upgrade your plan to choose any country or city.</source>
 <context>
     <name>LoginPage</name>
     <message>
-        <location filename="../pages/loginPage.cpp" line="97"/>
+        <location filename="../pages/loginPage.cpp" line="106"/>
         <source>View Details</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="147"/>
+        <location filename="../pages/loginPage.cpp" line="156"/>
         <source>Sign in to Proton VPN</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="155"/>
+        <location filename="../pages/loginPage.cpp" line="164"/>
         <source>Username</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="161"/>
+        <location filename="../pages/loginPage.cpp" line="170"/>
         <source>Enter your username</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="167"/>
+        <location filename="../pages/loginPage.cpp" line="176"/>
         <source>Password</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="174"/>
+        <location filename="../pages/loginPage.cpp" line="183"/>
         <source>Enter your password</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="184"/>
+        <location filename="../pages/loginPage.cpp" line="193"/>
         <source>Show/hide password</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="197"/>
-        <location filename="../pages/loginPage.cpp" line="459"/>
-        <location filename="../pages/loginPage.cpp" line="510"/>
+        <location filename="../pages/loginPage.cpp" line="206"/>
+        <location filename="../pages/loginPage.cpp" line="547"/>
+        <location filename="../pages/loginPage.cpp" line="598"/>
         <source>Sign In</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="233"/>
+        <location filename="../pages/loginPage.cpp" line="242"/>
         <source>Two-Factor Authentication</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="239"/>
+        <location filename="../pages/loginPage.cpp" line="248"/>
         <source>Enter the 6-digit code from your authenticator app.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="248"/>
+        <location filename="../pages/loginPage.cpp" line="257"/>
         <source>2FA Token</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="254"/>
+        <location filename="../pages/loginPage.cpp" line="263"/>
         <source>e.g. 123456</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="258"/>
-        <location filename="../pages/loginPage.cpp" line="445"/>
-        <location filename="../pages/loginPage.cpp" line="518"/>
+        <location filename="../pages/loginPage.cpp" line="267"/>
+        <location filename="../pages/loginPage.cpp" line="533"/>
+        <location filename="../pages/loginPage.cpp" line="606"/>
         <source>Verify</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="268"/>
-        <location filename="../pages/loginPage.cpp" line="336"/>
-        <location filename="../pages/loginPage.cpp" line="413"/>
+        <location filename="../pages/loginPage.cpp" line="277"/>
+        <location filename="../pages/loginPage.cpp" line="345"/>
+        <location filename="../pages/loginPage.cpp" line="393"/>
+        <location filename="../pages/loginPage.cpp" line="427"/>
+        <location filename="../pages/loginPage.cpp" line="500"/>
         <source>Go Back</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="292"/>
+        <location filename="../pages/loginPage.cpp" line="301"/>
         <source>Security Key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="303"/>
+        <location filename="../pages/loginPage.cpp" line="312"/>
         <source>PIN</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="309"/>
+        <location filename="../pages/loginPage.cpp" line="318"/>
         <source>Security key PIN</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="330"/>
+        <location filename="../pages/loginPage.cpp" line="339"/>
         <source>Use Authenticator Code Instead</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../pages/loginPage.cpp" line="365"/>
-        <source>Press the button on your security key.</source>
+        <source>Human Verification</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="369"/>
-        <source>Enter the PIN for your security key.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../pages/loginPage.cpp" line="370"/>
-        <location filename="../pages/loginPage.cpp" line="531"/>
-        <source>Continue</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../pages/loginPage.cpp" line="374"/>
-        <source>No security key detected. Insert your security key, then select Try Again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../pages/loginPage.cpp" line="375"/>
-        <location filename="../pages/loginPage.cpp" line="388"/>
-        <source>Try Again</source>
+        <location filename="../pages/loginPage.cpp" line="371"/>
+        <source>Proton asks you to complete a verification in your browser, such as a CAPTCHA or a code sent to your recovery email. When you&apos;re done, come back and select Continue.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../pages/loginPage.cpp" line="379"/>
+        <source>Open in Browser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../pages/loginPage.cpp" line="452"/>
+        <source>Press the button on your security key.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../pages/loginPage.cpp" line="456"/>
+        <source>Enter the PIN for your security key.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../pages/loginPage.cpp" line="388"/>
+        <location filename="../pages/loginPage.cpp" line="426"/>
+        <location filename="../pages/loginPage.cpp" line="457"/>
+        <location filename="../pages/loginPage.cpp" line="616"/>
+        <location filename="../pages/loginPage.cpp" line="627"/>
+        <source>Continue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../pages/loginPage.cpp" line="461"/>
+        <source>No security key detected. Insert your security key, then select Try Again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../pages/loginPage.cpp" line="462"/>
+        <location filename="../pages/loginPage.cpp" line="475"/>
+        <source>Try Again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../pages/loginPage.cpp" line="466"/>
         <source>Multiple security keys were found. Tap the one you want to use.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="383"/>
+        <location filename="../pages/loginPage.cpp" line="470"/>
         <source>Security key read. Signing in…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="387"/>
+        <location filename="../pages/loginPage.cpp" line="474"/>
         <source>Your security key could not be used to sign in.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="394"/>
+        <location filename="../pages/loginPage.cpp" line="481"/>
         <source>Waiting for your security key…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="431"/>
+        <location filename="../pages/loginPage.cpp" line="519"/>
         <source>DEBUG: Go Back</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="510"/>
+        <location filename="../pages/loginPage.cpp" line="598"/>
         <source>Signing in…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="518"/>
-        <location filename="../pages/loginPage.cpp" line="531"/>
+        <location filename="../pages/loginPage.cpp" line="606"/>
+        <location filename="../pages/loginPage.cpp" line="627"/>
         <source>Verifying…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="555"/>
+        <location filename="../pages/loginPage.cpp" line="616"/>
+        <source>Checking…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../pages/loginPage.cpp" line="651"/>
         <source>You are running a &lt;b&gt;pre-release&lt;/b&gt; version of this app (&lt;b&gt;v%1&lt;/b&gt;). It may contain bugs or incomplete features. Use with caution.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="592"/>
+        <location filename="../pages/loginPage.cpp" line="688"/>
         <source>If you cannot log in due to this incompatibility, open a terminal and run &lt;code&gt;protonvpn connect&lt;/code&gt; as a workaround until an update is released.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="597"/>
+        <location filename="../pages/loginPage.cpp" line="693"/>
         <source>Your Proton VPN CLI (&lt;b&gt;v%1&lt;/b&gt;) is newer than the tested range (&lt;b&gt;%2&lt;/b&gt;). Things may work fine, but you could encounter unexpected behavior. %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/loginPage.cpp" line="600"/>
+        <location filename="../pages/loginPage.cpp" line="696"/>
         <source>Your Proton VPN CLI (&lt;b&gt;v%1&lt;/b&gt;) is older than the tested range (&lt;b&gt;%2&lt;/b&gt;). Some features may not work correctly. Consider upgrading the CLI. %3</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1911,133 +1946,133 @@ Upgrade your plan to choose any country or city.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="383"/>
-        <location filename="../mainWindow.cpp" line="722"/>
+        <location filename="../mainWindow.cpp" line="388"/>
+        <location filename="../mainWindow.cpp" line="727"/>
         <source>Debug</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="457"/>
+        <location filename="../mainWindow.cpp" line="462"/>
         <source>Login failed. Please check your credentials.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="483"/>
+        <location filename="../mainWindow.cpp" line="488"/>
         <source>Your session is no longer valid. Please sign in again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="593"/>
+        <location filename="../mainWindow.cpp" line="598"/>
         <source>Show</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="600"/>
-        <location filename="../mainWindow.cpp" line="1127"/>
-        <location filename="../mainWindow.cpp" line="1133"/>
-        <location filename="../mainWindow.cpp" line="1139"/>
+        <location filename="../mainWindow.cpp" line="605"/>
+        <location filename="../mainWindow.cpp" line="1132"/>
+        <location filename="../mainWindow.cpp" line="1138"/>
+        <location filename="../mainWindow.cpp" line="1144"/>
         <source>Connect</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="613"/>
+        <location filename="../mainWindow.cpp" line="618"/>
         <source>Quit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="675"/>
+        <location filename="../mainWindow.cpp" line="680"/>
         <source>VPN</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="700"/>
+        <location filename="../mainWindow.cpp" line="705"/>
         <source>Countries</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="701"/>
+        <location filename="../mainWindow.cpp" line="706"/>
         <source>Account</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="713"/>
+        <location filename="../mainWindow.cpp" line="718"/>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1108"/>
-        <location filename="../mainWindow.cpp" line="1227"/>
+        <location filename="../mainWindow.cpp" line="1113"/>
+        <location filename="../mainWindow.cpp" line="1232"/>
         <source>ProtonVPN – Connected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1109"/>
+        <location filename="../mainWindow.cpp" line="1114"/>
         <source>Disconnect</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1114"/>
+        <location filename="../mainWindow.cpp" line="1119"/>
         <source>ProtonVPN – Connecting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1115"/>
+        <location filename="../mainWindow.cpp" line="1120"/>
         <source>Connecting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1120"/>
+        <location filename="../mainWindow.cpp" line="1125"/>
         <source>ProtonVPN – Disconnecting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1121"/>
+        <location filename="../mainWindow.cpp" line="1126"/>
         <source>Disconnecting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1126"/>
+        <location filename="../mainWindow.cpp" line="1131"/>
         <source>ProtonVPN – Error</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1132"/>
-        <location filename="../mainWindow.cpp" line="1236"/>
+        <location filename="../mainWindow.cpp" line="1137"/>
+        <location filename="../mainWindow.cpp" line="1241"/>
         <source>ProtonVPN – Disconnected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1138"/>
+        <location filename="../mainWindow.cpp" line="1143"/>
         <source>ProtonVPN – Checking…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1217"/>
+        <location filename="../mainWindow.cpp" line="1222"/>
         <source>ProtonVPN – Connecting</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1218"/>
+        <location filename="../mainWindow.cpp" line="1223"/>
         <source>Establishing a secure VPN connection…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1222"/>
+        <location filename="../mainWindow.cpp" line="1227"/>
         <source>ProtonVPN – Disconnecting</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1223"/>
+        <location filename="../mainWindow.cpp" line="1228"/>
         <source>Closing the VPN connection…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1228"/>
+        <location filename="../mainWindow.cpp" line="1233"/>
         <source>You are now protected by ProtonVPN.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainWindow.cpp" line="1237"/>
+        <location filename="../mainWindow.cpp" line="1242"/>
         <source>The VPN connection has been closed.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3807,17 +3842,28 @@ You can disconnect, apply the change, and reconnect to the same location automat
 <context>
     <name>SigninFlow</name>
     <message>
-        <location filename="../cli/signin/signinFlow.cpp" line="35"/>
+        <location filename="../cli/signin/signinFlow.cpp" line="46"/>
         <source>Sign-in failed. Please try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../cli/signin/signinFlow.cpp" line="76"/>
+        <location filename="../cli/signin/signinFlow.cpp" line="53"/>
+        <source>Proton asks you to complete a verification in your browser, which the app could not show. Sign in with &quot;%1&quot; in a terminal instead.</source>
+        <extracomment>%1 is a command to type in a terminal, &quot;protonvpn signin&quot;.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../cli/signin/signinFlow.cpp" line="100"/>
         <source>Incorrect PIN. Please try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../cli/signin/signinFlow.cpp" line="78"/>
+        <location filename="../cli/signin/signinFlow.cpp" line="105"/>
+        <source>The verification was not completed. Complete it in your browser, then select Continue.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../cli/signin/signinFlow.cpp" line="109"/>
         <source>Invalid two-factor authentication code. Please try again.</source>
         <translation type="unfinished"></translation>
     </message>

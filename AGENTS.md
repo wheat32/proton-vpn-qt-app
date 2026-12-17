@@ -55,7 +55,8 @@ This transparently wraps commands with `flatpak-spawn --host` when inside a Flat
 | `cli/statusmonitor.h/cpp` | Background `protonvpn status` polling subprocess |
 | `cli/flatpakutils.h` | `buildHostCommand()` for Flatpak-safe subprocess spawning |
 | `cli/protonvpncli.cpp` | CLI command builder helpers |
-| `cli/signin/` | The `protonvpn signin` conversation, one `SigninFlow` per CLI version range (`SigninFlows::forCliVersion()` picks it); flows only read output and return effects, so they are unit-tested with the CLI's exact output |
+| `cli/signin/` | The `protonvpn signin` conversation, one `SigninFlow` per CLI version range (`SigninFlows::forCliVersion()` picks it); flows only read output and return effects, so they are unit-tested with the CLI's exact output. From CLI 1.2.0 that can include a human verification: a link to open in the browser, then Continue |
+| `cli/signinTerminal.h` | How `protonvpn signin` is started: its own session, and a pseudo-terminal of the app's as standard input (CLI 1.2.0+ only asks for a human verification on a terminal). The app reads that terminal too, since a shell launcher (the Standalone AppImage's) makes it the CLI's controlling terminal and getpass() then prompts there |
 | `cli/cliVersion.h` | Reads the CLI version from the banner `protonvpn` prints without a command |
 | `cli/statusSnapshot.h` | Pure rules for what a `protonvpn status` poll changes (state, connected server, what is announced); `VpnManager::applyStatusFields()` only carries them out |
 | `cli/connectQueue.h` | Keeps connects in order: one CLI connect/disconnect at a time, the newest request wins, older waiting ones (startup auto-connect) are dropped |

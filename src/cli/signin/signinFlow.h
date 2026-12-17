@@ -28,6 +28,7 @@ enum class SigninPrompt
     SecurityKeyChoose,  // several keys found: touch the one to use
     SecurityKeyRead,    // the key was read; signing in
     SecurityKeyFailed,  // the key could not be used: try again
+    HumanVerification,  // CLI 1.2.0+: complete a verification at a link in the browser, then continue
 };
 
 // Which conversation a flow has with the CLI.
@@ -50,7 +51,7 @@ struct SigninEffect
     {
         Start,  // start the CLI with `arguments`, ending any CLI already running
         Write,  // send `text` to the CLI's input
-        Prompt, // show `prompt`, with `message` as its error when not empty
+        Prompt, // show `prompt` (and `link`), with `message` as its error when not empty
         Finish, // sign-in is over: `ok`, with `message` as the error when not
     };
 
@@ -59,11 +60,13 @@ struct SigninEffect
     QString text;
     SigninPrompt prompt = SigninPrompt::Code;
     QString message;
+    QString link; // the human verification's page
     bool ok = false;
 
     static SigninEffect start(const QStringList& arguments);
     static SigninEffect write(const QString& text);
-    static SigninEffect showPrompt(SigninPrompt prompt, const QString& error = QString());
+    static SigninEffect showPrompt(SigninPrompt prompt, const QString& error = QString(),
+                                   const QString& link = QString());
     static SigninEffect finish(bool ok, const QString& error = QString());
 };
 
@@ -99,6 +102,9 @@ public:
     [[nodiscard]] virtual SigninEffects submitPin(const QString& pin);
     [[nodiscard]] virtual SigninEffects retrySecurityKey();
     [[nodiscard]] virtual SigninEffects useCodeInstead();
+    // The human verification was completed in the browser (CLI 1.2.0+):
+    // presses Enter for the CLI, which then checks it.
+    [[nodiscard]] SigninEffects continueVerification();
 
 protected:
     SigninFlow();
@@ -152,6 +158,8 @@ private:
     };
 
     [[nodiscard]] SigninEffects onPasswordPrompt();
+    // Shows the human verification with the link the CLI printed before its prompt.
+    [[nodiscard]] SigninEffects onVerificationPrompt();
 
     QList<Marker> m_markers;
     QString m_username;

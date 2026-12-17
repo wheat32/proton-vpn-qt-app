@@ -465,6 +465,127 @@ private slots:
         QCOMPARE(feed(flow, {CRASH}), QStringList());
         QCOMPARE(describe(flow.onFinished(EXIT_ERROR)), QStringList{withMessage(SHOW_CODE, CRASH_MESSAGE)});
     }
+
+    //  With a terminal for input, as the app runs the CLI
+
+    void terminalInput_noTwoFactor_signsIn()
+    {
+        SecurityKeySigninFlow flow;
+        (void)flow.begin(USERNAME, PASSWORD);
+        QCOMPARE(feed(flow, {TERMINAL_PASSWORD_PROMPT, TERMINAL_LINE_END, SIGNED_IN}), QStringList{WRITE_PASSWORD});
+        QCOMPARE(describe(flow.onFinished(EXIT_OK)), QStringList{FINISH_OK});
+    }
+
+    void terminalInput_code_isAskedAndSent()
+    {
+        // click up to 8.4: the prompt on stdout, then getpass(" ") with no notice.
+        SecurityKeySigninFlow flow;
+        (void)flow.begin(USERNAME, PASSWORD);
+        QCOMPARE(describe(flow.useCodeInstead()), QStringList{START_TOTP});
+        QCOMPARE(feed(flow, {TERMINAL_PASSWORD_PROMPT, TERMINAL_LINE_END, CODE_PROMPT, QStringLiteral(" ")}),
+                 QStringList({WRITE_PASSWORD, SHOW_CODE}));
+        QCOMPARE(describe(flow.submitCode(CODE)), QStringList{WRITE_CODE});
+        QCOMPARE(feed(flow, {TERMINAL_LINE_END, SIGNED_IN}), QStringList());
+        QCOMPARE(describe(flow.onFinished(EXIT_OK)), QStringList{FINISH_OK});
+    }
+
+    //  Human verification (CLI 1.2.0 and newer)
+
+    void verification_showsLink_continuePressesEnter()
+    {
+        SecurityKeySigninFlow flow;
+        (void)flow.begin(USERNAME, PASSWORD);
+        QCOMPARE(feed(flow, {TERMINAL_PASSWORD_PROMPT, TERMINAL_LINE_END, verificationRequest(VERIFICATION_LINK),
+                             VERIFICATION_PROMPT}),
+                 QStringList({WRITE_PASSWORD, showVerification(VERIFICATION_LINK)}));
+        QCOMPARE(describe(flow.continueVerification()), QStringList{WRITE_ENTER});
+        QCOMPARE(feed(flow, {SIGNED_IN}), QStringList());
+        QCOMPARE(describe(flow.onFinished(EXIT_OK)), QStringList{FINISH_OK});
+    }
+
+    void verification_thenSecurityKey_signsIn()
+    {
+        // The password is not asked for again: the CLI keeps it for the
+        // sign-in that follows the verification.
+        SecurityKeySigninFlow flow;
+        (void)flow.begin(USERNAME, PASSWORD);
+        QCOMPARE(feed(flow, {TERMINAL_PASSWORD_PROMPT, TERMINAL_LINE_END, verificationRequest(VERIFICATION_LINK),
+                             VERIFICATION_PROMPT}),
+                 QStringList({WRITE_PASSWORD, showVerification(VERIFICATION_LINK)}));
+        QCOMPARE(describe(flow.continueVerification()), QStringList{WRITE_ENTER});
+        QCOMPARE(feed(flow, {WAITING_FOR_KEY}), QStringList{SHOW_KEY});
+        QCOMPARE(touchAndSignIn(flow), QStringList({SHOW_TOUCH, SHOW_READ, FINISH_OK}));
+    }
+
+    void verification_askedAgain_showsNewLinkAsNotCompleted()
+    {
+        SecurityKeySigninFlow flow;
+        (void)flow.begin(USERNAME, PASSWORD);
+        (void)feed(flow, {TERMINAL_PASSWORD_PROMPT, TERMINAL_LINE_END, verificationRequest(VERIFICATION_LINK),
+                          VERIFICATION_PROMPT});
+        QCOMPARE(describe(flow.continueVerification()), QStringList{WRITE_ENTER});
+        QCOMPARE(feed(flow, {verificationRequest(VERIFICATION_LINK_2), VERIFICATION_PROMPT}),
+                 QStringList{withMessage(showVerification(VERIFICATION_LINK_2), VERIFICATION_NOT_COMPLETED_MESSAGE)});
+        // Completed this time.
+        QCOMPARE(describe(flow.continueVerification()), QStringList{WRITE_ENTER});
+        QCOMPARE(feed(flow, {SIGNED_IN}), QStringList());
+        QCOMPARE(describe(flow.onFinished(EXIT_OK)), QStringList{FINISH_OK});
+    }
+
+    void verification_outputCharByChar_findsWholeLink()
+    {
+        SecurityKeySigninFlow flow;
+        (void)flow.begin(USERNAME, PASSWORD);
+        const QString output = TERMINAL_PASSWORD_PROMPT + TERMINAL_LINE_END + verificationRequest(VERIFICATION_LINK)
+                               + VERIFICATION_PROMPT;
+        QStringList lines = feedCharByChar(flow, output);
+        lines.removeAll(QString());
+        QCOMPARE(lines, QStringList({WRITE_PASSWORD, showVerification(VERIFICATION_LINK)}));
+    }
+
+    void verification_rejected_finishesWithCliMessage()
+    {
+        // The CLI gives up on the sign-in, so the user starts again.
+        SecurityKeySigninFlow flow;
+        (void)flow.begin(USERNAME, PASSWORD);
+        (void)feed(flow, {TERMINAL_PASSWORD_PROMPT, TERMINAL_LINE_END, verificationRequest(VERIFICATION_LINK),
+                          VERIFICATION_PROMPT});
+        QCOMPARE(describe(flow.continueVerification()), QStringList{WRITE_ENTER});
+        QCOMPARE(feed(flow, {VERIFICATION_FAILED}), QStringList());
+        QCOMPARE(describe(flow.onFinished(EXIT_ERROR)),
+                 QStringList{withMessage(FINISH_FAILED, VERIFICATION_FAILED_MESSAGE)});
+    }
+
+    void verification_crash_keepsRequestOutOfMessage()
+    {
+        SecurityKeySigninFlow flow;
+        (void)flow.begin(USERNAME, PASSWORD);
+        (void)feed(flow, {TERMINAL_PASSWORD_PROMPT, TERMINAL_LINE_END, verificationRequest(VERIFICATION_LINK),
+                          VERIFICATION_PROMPT});
+        QCOMPARE(describe(flow.continueVerification()), QStringList{WRITE_ENTER});
+        QCOMPARE(feed(flow, {CRASH}), QStringList());
+        QCOMPARE(describe(flow.onFinished(EXIT_ERROR)), QStringList{withMessage(FINISH_FAILED, CRASH_MESSAGE)});
+    }
+
+    void verification_continueAfterExit_doesNothing()
+    {
+        SecurityKeySigninFlow flow;
+        (void)flow.begin(USERNAME, PASSWORD);
+        (void)feed(flow, {TERMINAL_PASSWORD_PROMPT, TERMINAL_LINE_END, verificationRequest(VERIFICATION_LINK),
+                          VERIFICATION_PROMPT, VERIFICATION_FAILED});
+        (void)flow.onFinished(EXIT_ERROR);
+        QCOMPARE(describe(flow.continueVerification()), QStringList());
+    }
+
+    void verification_withoutTerminal_saysToUseOne()
+    {
+        // The CLI's own words name no link; the app says what to do instead.
+        SecurityKeySigninFlow flow;
+        (void)flow.begin(USERNAME, PASSWORD);
+        QCOMPARE(feed(flow, {PASSWORD_PROMPT, NOT_INTERACTIVE}), QStringList{WRITE_PASSWORD});
+        QCOMPARE(describe(flow.onFinished(EXIT_ERROR)),
+                 QStringList{withMessage(FINISH_FAILED, NOT_INTERACTIVE_MESSAGE)});
+    }
 };
 
 QTEST_MAIN(TstSecurityKeySigninFlow)

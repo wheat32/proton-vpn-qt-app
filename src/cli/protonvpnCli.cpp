@@ -17,16 +17,20 @@
 #include "flatpakUtils.h"
 #include "statusMonitor.h"
 #include "signin/signinFlows.h"
+#include "signinTerminal.h"
 #include "../uiHelpers.h"
 
 #include <QProcess>
 #include <QRegularExpression>
+#include <QSocketNotifier>
 #include <QTimer>
 #include <QVersionNumber>
 #include <algorithm>
+#include <cerrno>
 #include <csignal>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <unistd.h>
 
@@ -382,6 +386,13 @@ void VpnManager::useAuthenticatorCode()
     applySigninEffects(m_signinFlow->useCodeInstead());
 }
 
+void VpnManager::continueVerification()
+{
+    if (m_signinFlow == nullptr) return;
+    DBG_CLI(QStringLiteral("Continuing sign-in after the human verification."));
+    applySigninEffects(m_signinFlow->continueVerification());
+}
+
 void VpnManager::applySigninEffects(const SigninEffects& effects)
 {
     for (const SigninEffect& effect : effects)
@@ -396,14 +407,15 @@ void VpnManager::applySigninEffects(const SigninEffects& effects)
                 // Never logged: this is the password, a code, or a PIN.
                 if (m_signinProcess != nullptr)
                 {
-                    m_signinProcess->write(effect.text.toUtf8());
+                    writeSigninInput(effect.text.toUtf8());
                 }
                 break;
 
             case SigninEffect::Type::Prompt:
+                // The verification link is not logged: it carries a token for this sign-in.
                 DBG_CLI(QStringLiteral("Sign-in is waiting for: ") + signinPromptName(effect.prompt) +
                         (effect.message.isEmpty() ? QString() : QStringLiteral(" (") + effect.message + QStringLiteral(")")));
-                emit signinPrompt(effect.prompt, effect.message);
+                emit signinPrompt(effect.prompt, effect.message, effect.link);
                 break;
 
             case SigninEffect::Type::Finish:
@@ -420,27 +432,21 @@ void VpnManager::startSigninProcess(const QStringList& arguments)
     QProcess* process = new QProcess(this);
     m_signinProcess = process;
 
-    // When the Qt app is launched from a terminal, child processes inherit the
-    // controlling terminal.  Python's getpass.getpass() then opens /dev/tty
-    // directly, bypassing the QProcess stdin pipe, so the password prompt appears
-    // on the user's terminal rather than being captured here.
-    // setsid() in the child (between fork and exec) creates a new session with
-    // no controlling terminal, so getpass falls back to writing the prompt to
-    // stderr and reading the answer from stdin, both of which QProcess pipes.
-    // stopSigninProcess() stops the CLI with SIGINT, which the CLI would
-    // ignore if the app was started with it ignored (as a script's background
-    // job is): ignored signals are inherited.
-    process->setChildProcessModifier([]()
+    // Its own session, and a terminal for its input; see cli/signinTerminal.h
+    // for why. Without a terminal it reads QProcess's pipe, as before.
+    const std::optional<SigninTerminal::Ends> terminal = SigninTerminal::create();
+    if (terminal.has_value() == false)
     {
-        ::setsid();
-        ::signal(SIGINT, SIG_DFL);
-    });
+        DBG_CLI(QStringLiteral("No pseudo-terminal for sign-in; a human verification cannot be asked for."));
+    }
+    SigninTerminal::setUpChild(process, terminal.has_value() == true ? terminal->terminal : SigninTerminal::NO_TERMINAL);
 
-    // Standard output and error go to the flow in the order they arrive: the
-    // CLI prints some prompts on one and some on the other.
+    // Standard output and error, and what the CLI writes to its terminal, go
+    // to the flow in the order they arrive: the CLI prints some prompts on
+    // one and some on another.
     const auto deliver = [this, process](const QByteArray& bytes)
     {
-        if (process != m_signinProcess || m_signinFlow == nullptr) return;
+        if (bytes.isEmpty() == true || process != m_signinProcess || m_signinFlow == nullptr) return;
         applySigninEffects(m_signinFlow->onOutput(QString::fromUtf8(bytes)));
     };
     connect(process, &QProcess::readyReadStandardOutput, this, [process, deliver]()
@@ -451,12 +457,31 @@ void VpnManager::startSigninProcess(const QStringList& arguments)
     {
         deliver(process->readAllStandardError());
     });
+    const auto readTerminal = [this, deliver]()
+    {
+        if (m_signinInput == NO_SIGNIN_INPUT) return;
+        QByteArray bytes;
+        if (SigninTerminal::readOutput(m_signinInput, bytes) == false && m_signinOutput != nullptr)
+        {
+            m_signinOutput->setEnabled(false); // no one is left to write; it would only fire again
+        }
+        deliver(bytes);
+    };
+    if (terminal.has_value() == true)
+    {
+        m_signinOutput = new QSocketNotifier(terminal->controller, QSocketNotifier::Read, this);
+        connect(m_signinOutput, &QSocketNotifier::activated, this, readTerminal);
+    }
 
-    const auto ended = [this, process](const int exitCode)
+    const auto ended = [this, process, readTerminal](const int exitCode)
     {
         process->deleteLater();
         if (process != m_signinProcess) return; // replaced or stopped on purpose
+        // Whatever the CLI wrote to its terminal last, before that closes.
+        readTerminal();
+        if (process != m_signinProcess) return;
         m_signinProcess = nullptr;
+        closeSigninInput();
         DBG_CLI(QStringLiteral("<<< protonvpn signin [exit=%1]").arg(exitCode));
         if (m_signinFlow != nullptr)
         {
@@ -483,14 +508,58 @@ void VpnManager::startSigninProcess(const QStringList& arguments)
     }
     DBG_CLI(QStringLiteral(">>> protonvpn ") + logged.join(QLatin1Char(' ')));
 
+    // Set before starting: a CLI that fails to start closes it again.
+    if (terminal.has_value() == true)
+    {
+        m_signinInput = terminal->controller;
+    }
     auto [program, fullArgs] = buildCliCommand(arguments);
     process->start(program, fullArgs);
+    // The CLI has its own copy now.
+    if (terminal.has_value() == true)
+    {
+        ::close(terminal->terminal);
+    }
+}
+
+void VpnManager::writeSigninInput(const QByteArray& bytes) const
+{
+    if (m_signinInput == NO_SIGNIN_INPUT)
+    {
+        m_signinProcess->write(bytes);
+        return;
+    }
+    qsizetype written = 0;
+    while (written < bytes.size())
+    {
+        const ssize_t count = ::write(m_signinInput, bytes.constData() + written,
+                                      static_cast<size_t>(bytes.size() - written));
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) break; // the CLI is gone; its exit says the rest
+        written += count;
+    }
+}
+
+void VpnManager::closeSigninInput()
+{
+    if (m_signinOutput != nullptr)
+    {
+        // Later: this can run from inside its own activated() signal.
+        m_signinOutput->setEnabled(false);
+        m_signinOutput->deleteLater();
+        m_signinOutput = nullptr;
+    }
+    if (m_signinInput == NO_SIGNIN_INPUT) return;
+    ::close(m_signinInput);
+    m_signinInput = NO_SIGNIN_INPUT;
 }
 
 void VpnManager::stopSigninProcess()
 {
     QProcess* process = m_signinProcess;
     m_signinProcess = nullptr; // its output and exit are ignored from here on
+    // A CLI waiting for an answer reads the end of its input and gives up.
+    closeSigninInput();
     if (process == nullptr) return;
 
     if (process->state() != QProcess::Running || process->processId() <= 0)
