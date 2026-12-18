@@ -52,6 +52,24 @@ inline QList<ServerList::Server> targets(const QList<ServerList::Server>& server
     return chosen;
 }
 
+// Whether a test of `city` in `countryCode` can run through the connection to
+// `serverName` as it is: a server there whose result counts for the city (not
+// Secure Core, which enters in another country). Connecting there again would
+// only drop the connection for nothing.
+inline bool connectedThere(const QList<ServerList::Server>& servers, const QString& serverName,
+                           const QString& countryCode, const QString& city)
+{
+    if (serverName.isEmpty() == true || city.isEmpty() == true) return false;
+    for (const ServerList::Server& server : servers)
+    {
+        if (server.name.compare(serverName, Qt::CaseInsensitive) != 0) continue;
+        return LatencyStats::countsForLocation(server) == true
+            && server.exitCountry.compare(countryCode, Qt::CaseInsensitive) == 0
+            && server.city.compare(city, Qt::CaseInsensitive) == 0;
+    }
+    return false;
+}
+
 struct LocationDownload
 {
     QString countryCode;

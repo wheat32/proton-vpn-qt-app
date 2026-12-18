@@ -37,9 +37,8 @@ protected:
 } // namespace
 
 // static
-void ServerContextMenu::exec(VpnManager* manager, const QString& countryCode, const QString& countryName,
-                             const QString& city, const QPoint& globalPos, QWidget* window,
-                             QWidget* popup)
+void ServerContextMenu::exec(VpnManager* manager, QString countryCode, QString countryName, QString city,
+                             const QPoint& globalPos, QWidget* window, QWidget* popup)
 {
     // Over a popup, as its child: on Wayland a popup opened over another
     // has to name it as its parent.

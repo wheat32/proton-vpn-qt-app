@@ -247,7 +247,8 @@ bool MeasureDialog::run(VpnManager* manager, const ServerRater::Kind kind, const
         }
         if (confirmEveryServer(place, count, connectedTo, parent) == false) return false;
     }
-    else if (state == VpnState::Connected)
+    // Through the connection as it is, nothing is switched: nothing to ask about.
+    else if (state == VpnState::Connected && rater->measuresThroughConnection(kind, countryCode, city) == false)
     {
         if (confirmWhileConnected(kind, place, connectedTo, parent) == false) return false;
     }
