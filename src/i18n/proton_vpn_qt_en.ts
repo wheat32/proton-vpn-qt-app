@@ -369,7 +369,7 @@
     <name>CountriesPage</name>
     <message>
         <location filename="../pages/countriesPage.cpp" line="157"/>
-        <location filename="../pages/countriesPage.cpp" line="530"/>
+        <location filename="../pages/countriesPage.cpp" line="532"/>
         <source>Countries</source>
         <translation type="unfinished"></translation>
     </message>
@@ -390,17 +390,17 @@
     </message>
     <message>
         <location filename="../pages/countriesPage.cpp" line="360"/>
-        <location filename="../pages/countriesPage.cpp" line="532"/>
+        <location filename="../pages/countriesPage.cpp" line="534"/>
         <source>%1 Loading countries…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="633"/>
+        <location filename="../pages/countriesPage.cpp" line="635"/>
         <source>Countries (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="769"/>
+        <location filename="../pages/countriesPage.cpp" line="771"/>
         <source>Choose %1, %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -496,114 +496,114 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="541"/>
+        <location filename="../pages/countriesPage.cpp" line="543"/>
         <source>The countries could not be loaded.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="541"/>
+        <location filename="../pages/countriesPage.cpp" line="543"/>
         <source>Try Again</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="638"/>
+        <location filename="../pages/countriesPage.cpp" line="640"/>
         <source>Clear Search and Filters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="723"/>
+        <location filename="../pages/countriesPage.cpp" line="725"/>
         <source>Connected to %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="742"/>
+        <location filename="../pages/countriesPage.cpp" line="744"/>
         <source>Your country</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="749"/>
+        <location filename="../pages/countriesPage.cpp" line="751"/>
         <source>Choose the fastest server in %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="750"/>
+        <location filename="../pages/countriesPage.cpp" line="752"/>
         <source>Connect to the fastest server in %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="757"/>
+        <location filename="../pages/countriesPage.cpp" line="759"/>
         <source>The cities could not be loaded. Close the country and open it again to try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="758"/>
+        <location filename="../pages/countriesPage.cpp" line="760"/>
         <source>Loading cities…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="797"/>
+        <location filename="../pages/countriesPage.cpp" line="799"/>
         <source>Latency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="798"/>
+        <location filename="../pages/countriesPage.cpp" line="800"/>
         <source>Download speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="805"/>
+        <location filename="../pages/countriesPage.cpp" line="807"/>
         <source>You have no favorites yet. Add one with the star on a country or city.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="810"/>
+        <location filename="../pages/countriesPage.cpp" line="812"/>
         <source>Nothing matches “%1” with the selected filters.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="811"/>
+        <location filename="../pages/countriesPage.cpp" line="813"/>
         <source>No country or city matches “%1”.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="813"/>
+        <location filename="../pages/countriesPage.cpp" line="815"/>
         <source>No countries match the selected filters.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="864"/>
+        <location filename="../pages/countriesPage.cpp" line="866"/>
         <source>Disable Port Forwarding?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="879"/>
+        <location filename="../pages/countriesPage.cpp" line="881"/>
         <source>Go Back</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="881"/>
+        <location filename="../pages/countriesPage.cpp" line="883"/>
         <source>Disable Port Forwarding</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="922"/>
+        <location filename="../pages/countriesPage.cpp" line="924"/>
         <source>Country and city selection requires Proton VPN Plus.
 Free accounts are connected to a server chosen by Proton.
 Upgrade your plan to choose any country or city.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="929"/>
+        <location filename="../pages/countriesPage.cpp" line="931"/>
         <source>Connect</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="929"/>
+        <location filename="../pages/countriesPage.cpp" line="931"/>
         <source>Choose</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../pages/countriesPage.cpp" line="770"/>
+        <location filename="../pages/countriesPage.cpp" line="772"/>
         <source>Connect to %1, %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2091,7 +2091,7 @@ Upgrade your plan to choose any country or city.</source>
     </message>
     <message>
         <location filename="../dialogs/measureDialog.cpp" line="77"/>
-        <location filename="../dialogs/measureDialog.cpp" line="327"/>
+        <location filename="../dialogs/measureDialog.cpp" line="328"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2207,42 +2207,42 @@ Then it connects you again to %2. Your traffic goes through the VPN the whole ti
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/measureDialog.cpp" line="256"/>
+        <location filename="../dialogs/measureDialog.cpp" line="257"/>
         <source>Every server</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/measureDialog.cpp" line="289"/>
+        <location filename="../dialogs/measureDialog.cpp" line="290"/>
         <source>Measuring Latency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/measureDialog.cpp" line="290"/>
+        <location filename="../dialogs/measureDialog.cpp" line="291"/>
         <source>Measuring Download Speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/measureDialog.cpp" line="307"/>
+        <location filename="../dialogs/measureDialog.cpp" line="308"/>
         <source>Starting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/measureDialog.cpp" line="319"/>
+        <location filename="../dialogs/measureDialog.cpp" line="320"/>
         <source>The test data comes from Cloudflare&apos;s speed test.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/measureDialog.cpp" line="352"/>
+        <location filename="../dialogs/measureDialog.cpp" line="353"/>
         <source>%1% done</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/measureDialog.cpp" line="364"/>
+        <location filename="../dialogs/measureDialog.cpp" line="365"/>
         <source>%1% done, %2 left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/measureDialog.cpp" line="386"/>
+        <location filename="../dialogs/measureDialog.cpp" line="387"/>
         <source>Canceling…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2581,32 +2581,32 @@ You can disconnect, apply the change, and reconnect to the same location automat
 <context>
     <name>ServerContextMenu</name>
     <message>
-        <location filename="../widgets/serverContextMenu.cpp" line="52"/>
+        <location filename="../widgets/serverContextMenu.cpp" line="51"/>
         <source>Remove from Favorites</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/serverContextMenu.cpp" line="53"/>
+        <location filename="../widgets/serverContextMenu.cpp" line="52"/>
         <source>Add to Favorites</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/serverContextMenu.cpp" line="56"/>
+        <location filename="../widgets/serverContextMenu.cpp" line="55"/>
         <source>Measure Latency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/serverContextMenu.cpp" line="57"/>
+        <location filename="../widgets/serverContextMenu.cpp" line="56"/>
         <source>Measure Download Speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/serverContextMenu.cpp" line="62"/>
+        <location filename="../widgets/serverContextMenu.cpp" line="61"/>
         <source>Choosing where to connect needs a paid plan.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../widgets/serverContextMenu.cpp" line="66"/>
+        <location filename="../widgets/serverContextMenu.cpp" line="65"/>
         <source>Properties…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2713,7 +2713,7 @@ You can disconnect, apply the change, and reconnect to the same location automat
     </message>
     <message>
         <location filename="../dialogs/serverPropertiesDialog.cpp" line="298"/>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="371"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="369"/>
         <source>City</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2724,7 +2724,7 @@ You can disconnect, apply the change, and reconnect to the same location automat
     </message>
     <message>
         <location filename="../dialogs/serverPropertiesDialog.cpp" line="301"/>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="372"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="370"/>
         <source>Features</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2765,154 +2765,154 @@ You can disconnect, apply the change, and reconnect to the same location automat
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="323"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="322"/>
         <source>Connection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="324"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="496"/>
         <source>Not connected here</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="325"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="497"/>
         <source>Connected to %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="326"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="324"/>
         <source>Latency Measured</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="327"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="325"/>
         <source>Download Speed Measured</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="334"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="332"/>
         <source>Servers</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="337"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="335"/>
         <source>Loading the server list…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="342"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="340"/>
         <source>Measure Latency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="343"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="341"/>
         <source>Measure Download Speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="364"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="362"/>
         <source>Choosing where to connect needs a paid plan.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="371"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="369"/>
         <source>Server</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="371"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="369"/>
         <source>Load %</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="371"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="369"/>
         <source>Latency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="371"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="369"/>
         <source>Download</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="372"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="370"/>
         <source>Plan</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="372"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="370"/>
         <source>Status</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="372"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="370"/>
         <source>Entry IP</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="372"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="370"/>
         <source>Exit IP</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="373"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="371"/>
         <source>Domain</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="490"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="508"/>
         <source>Not measured</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="508"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="526"/>
         <source>The server details are not available: the Proton VPN CLI&apos;s server list could not be read.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="510"/>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="513"/>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="544"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="528"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="531"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="562"/>
         <source>Unknown</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="540"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="558"/>
         <source>None</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="550"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="568"/>
         <source>The Proton VPN CLI&apos;s server list has no servers here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="555"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="573"/>
         <source>1 server, %1 online, %2 for free accounts.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="556"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="574"/>
         <source>%1 servers, %2 online, %3 for free accounts.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="559"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="577"/>
         <source>Load %1% to %2%, %3% on average.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="583"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="601"/>
         <source>Online</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="583"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="601"/>
         <source>Offline</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../dialogs/serverPropertiesDialog.cpp" line="596"/>
+        <location filename="../dialogs/serverPropertiesDialog.cpp" line="614"/>
         <source>Connected to this server</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2926,82 +2926,82 @@ You can disconnect, apply the change, and reconnect to the same location automat
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="94"/>
+        <location filename="../rating/serverRater.cpp" line="96"/>
         <source>The VPN is connecting or disconnecting. Try again once it has finished.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="111"/>
+        <location filename="../rating/serverRater.cpp" line="113"/>
         <source>Disconnecting the VPN…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="176"/>
+        <location filename="../rating/serverRater.cpp" line="178"/>
         <source>The VPN could not be disconnected, so nothing was measured.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="186"/>
+        <location filename="../rating/serverRater.cpp" line="188"/>
         <source>The measurement was stopped because the VPN started connecting.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="200"/>
-        <location filename="../rating/serverRater.cpp" line="203"/>
+        <location filename="../rating/serverRater.cpp" line="202"/>
+        <location filename="../rating/serverRater.cpp" line="205"/>
         <source>Could not connect to %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="211"/>
-        <location filename="../rating/serverRater.cpp" line="221"/>
+        <location filename="../rating/serverRater.cpp" line="213"/>
+        <location filename="../rating/serverRater.cpp" line="223"/>
         <source>The test was stopped because the VPN was disconnected.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="226"/>
-        <location filename="../rating/serverRater.cpp" line="229"/>
+        <location filename="../rating/serverRater.cpp" line="228"/>
+        <location filename="../rating/serverRater.cpp" line="231"/>
         <source>The VPN connection dropped during the test.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="251"/>
+        <location filename="../rating/serverRater.cpp" line="253"/>
         <source>Could not connect you again to %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="264"/>
+        <location filename="../rating/serverRater.cpp" line="266"/>
         <source>Reading the server list…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="296"/>
-        <location filename="../rating/serverRater.cpp" line="377"/>
+        <location filename="../rating/serverRater.cpp" line="298"/>
+        <location filename="../rating/serverRater.cpp" line="387"/>
         <source>The Proton VPN CLI&apos;s server list could not be read.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="317"/>
-        <location filename="../rating/serverRater.cpp" line="384"/>
+        <location filename="../rating/serverRater.cpp" line="319"/>
+        <location filename="../rating/serverRater.cpp" line="403"/>
         <source>No servers here are online to measure.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="325"/>
+        <location filename="../rating/serverRater.cpp" line="327"/>
         <source>Measuring latency…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="335"/>
+        <location filename="../rating/serverRater.cpp" line="337"/>
         <source>Most of the servers did not answer, so nothing was saved. Your network may be blocking the connections, or too many were made at once: try a slower Latency Measurement setting in Settings.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="404"/>
+        <location filename="../rating/serverRater.cpp" line="423"/>
         <source>%1 of %2: connecting to %3…</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../rating/serverRater.cpp" line="417"/>
+        <location filename="../rating/serverRater.cpp" line="436"/>
         <source>None of the first %n servers could be measured, so the test was stopped.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -3009,17 +3009,17 @@ You can disconnect, apply the change, and reconnect to the same location automat
         </translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="433"/>
+        <location filename="../rating/serverRater.cpp" line="452"/>
         <source>None of the servers could be measured.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="437"/>
+        <location filename="../rating/serverRater.cpp" line="456"/>
         <source>1 server could not be measured; the others were.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../rating/serverRater.cpp" line="441"/>
+        <location filename="../rating/serverRater.cpp" line="460"/>
         <source>%Ln servers could not be measured; the others were.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -3027,50 +3027,55 @@ You can disconnect, apply the change, and reconnect to the same location automat
         </translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="456"/>
+        <location filename="../rating/serverRater.cpp" line="475"/>
         <source>Connecting to %1…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="465"/>
+        <location filename="../rating/serverRater.cpp" line="484"/>
         <source>%1 of %2: measuring through %3…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="471"/>
+        <location filename="../rating/serverRater.cpp" line="490"/>
+        <source>Measuring the download speed through %1…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../rating/serverRater.cpp" line="495"/>
         <source>Measuring the download speed…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="499"/>
-        <location filename="../rating/serverRater.cpp" line="502"/>
+        <location filename="../rating/serverRater.cpp" line="523"/>
+        <location filename="../rating/serverRater.cpp" line="526"/>
         <source>The download test did not work: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="546"/>
+        <location filename="../rating/serverRater.cpp" line="576"/>
         <source>Connecting you again to %1…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="552"/>
+        <location filename="../rating/serverRater.cpp" line="582"/>
         <source>Disconnecting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="576"/>
+        <location filename="../rating/serverRater.cpp" line="626"/>
         <source>every server</source>
         <extracomment>Completes &quot;Connecting to %1…&quot; and similar sentences.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="584"/>
+        <location filename="../rating/serverRater.cpp" line="634"/>
         <source>%1, %2</source>
         <extracomment>A city and its country, e.g. &quot;Chicago, Illinois, United States&quot;.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../rating/serverRater.cpp" line="599"/>
+        <location filename="../rating/serverRater.cpp" line="649"/>
         <source>the fastest server</source>
         <translation type="unfinished"></translation>
     </message>

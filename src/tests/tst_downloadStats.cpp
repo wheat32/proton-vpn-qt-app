@@ -32,6 +32,43 @@ class TstDownloadStats : public QObject
     Q_OBJECT
 
 private slots:
+    void connectedThere_serverInTheCity_true()
+    {
+        QVERIFY(DownloadStats::connectedThere(SERVERS, QStringLiteral("US-NJ#1"), QStringLiteral("US"),
+                                              QStringLiteral("Secaucus")));
+        // As the CLI and the user may write them.
+        QVERIFY(DownloadStats::connectedThere(SERVERS, QStringLiteral("us-nj#1"), QStringLiteral("us"),
+                                              QStringLiteral("secaucus")));
+    }
+
+    void connectedThere_serverElsewhere_false()
+    {
+        QCOMPARE(DownloadStats::connectedThere(SERVERS, QStringLiteral("US-NJ#1"), QStringLiteral("US"),
+                                               QStringLiteral("New York")), false);
+        QCOMPARE(DownloadStats::connectedThere(SERVERS, QStringLiteral("DE#1"), QStringLiteral("US"),
+                                               QStringLiteral("Berlin")), false);
+    }
+
+    void connectedThere_secureCore_false()
+    {
+        // It enters in Switzerland: its speed is not New York's.
+        QCOMPARE(DownloadStats::connectedThere(SERVERS, QStringLiteral("CH-US#1"), QStringLiteral("US"),
+                                               QStringLiteral("New York")), false);
+    }
+
+    void connectedThere_offlineUnknownOrNoCity_false()
+    {
+        QCOMPARE(DownloadStats::connectedThere(SERVERS, QStringLiteral("US-NY#3"), QStringLiteral("US"),
+                                               QStringLiteral("New York")), false);
+        QCOMPARE(DownloadStats::connectedThere(SERVERS, QStringLiteral("US-NY#9"), QStringLiteral("US"),
+                                               QStringLiteral("New York")), false);
+        QCOMPARE(DownloadStats::connectedThere(SERVERS, QString(), QStringLiteral("US"),
+                                               QStringLiteral("Secaucus")), false);
+        // A country's test goes through every server: never just the current one.
+        QCOMPARE(DownloadStats::connectedThere(SERVERS, QStringLiteral("US-NJ#1"), QStringLiteral("US"),
+                                               QString()), false);
+    }
+
     void median_oddAndEvenCounts()
     {
         QVERIFY(DownloadStats::median({}).has_value() == false);

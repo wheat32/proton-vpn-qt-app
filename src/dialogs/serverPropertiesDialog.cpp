@@ -319,10 +319,8 @@ ServerPropertiesDialog::ServerPropertiesDialog(VpnManager* manager, const QStrin
     }
     addInfoRow(card, cardLayout, tr("Last Connected"), lastConnected);
 
-    const QString connectedServer = connectedServerHere();
-    addInfoRow(card, cardLayout, tr("Connection"), connectedServer.isEmpty() == true
-                                                       ? tr("Not connected here")
-                                                       : tr("Connected to %1").arg(connectedServer));
+    m_connectionValue = addInfoRow(card, cardLayout, tr("Connection"), QString());
+    showConnection();
     m_latencyMeasured = addInfoRow(card, cardLayout, tr("Latency Measured"), QString());
     m_downloadMeasured = addInfoRow(card, cardLayout, tr("Download Speed Measured"), QString());
     showMeasuredTimes();
@@ -397,6 +395,19 @@ ServerPropertiesDialog::ServerPropertiesDialog(VpnManager* manager, const QStrin
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
 
+    // The connection changes under the window: a measurement opens it as its
+    // connection comes back, before the server it went to is known.
+    const auto followConnection = [this]()
+    {
+        showConnection();
+        // The connected server's row is in bold.
+        if (ServerListCache::instance().hasServers() == true)
+        {
+            showServers(true);
+        }
+    };
+    connect(m_manager, &VpnManager::connectionStateChanged, this, followConnection);
+    connect(m_manager, &VpnManager::connectedServerLearned, this, followConnection);
     // Shown at once from the last read, then again when this one finishes:
     // the CLI updates loads every few minutes.
     ServerListCache& cache = ServerListCache::instance();
@@ -477,6 +488,13 @@ QString ServerPropertiesDialog::connectedServerHere() const
         && (m_city.isEmpty() == true
             || StatusMonitor::parseCityFromServer(status).compare(m_city, Qt::CaseInsensitive) == 0);
     return here == true ? StatusMonitor::parseServerName(status) : QString();
+}
+
+void ServerPropertiesDialog::showConnection() const
+{
+    const QString connectedServer = connectedServerHere();
+    m_connectionValue->setText(connectedServer.isEmpty() == true ? tr("Not connected here")
+                                                                 : tr("Connected to %1").arg(connectedServer));
 }
 
 void ServerPropertiesDialog::showMeasuredTimes() const

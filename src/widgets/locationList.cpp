@@ -1183,7 +1183,11 @@ void LocationList::contextMenuEvent(QContextMenuEvent* event)
 {
     const Item* item = itemAt(indexAt(event->pos()));
     if (item == nullptr) return;
-    emit menuRequested(item->countryCode, item->countryName, item->city, event->globalPos());
+    // Copies: the menu, and what it starts, can rebuild the list and free the item.
+    const QString countryCode = item->countryCode;
+    const QString countryName = item->countryName;
+    const QString city = item->city;
+    emit menuRequested(countryCode, countryName, city, event->globalPos());
     event->accept();
 }
 

@@ -32,6 +32,7 @@ private:
     QLabel* m_coordinatesValue = nullptr;
     QLabel* m_latencyMeasured = nullptr;
     QLabel* m_downloadMeasured = nullptr;
+    QLabel* m_connectionValue = nullptr;
     QLabel* m_serversSummary = nullptr;
     QTableWidget* m_table = nullptr;
 
@@ -39,6 +40,8 @@ private:
     [[nodiscard]] QString connectedServerHere() const;
     // When the location's latency and download speed were last measured.
     void showMeasuredTimes() const;
+    // The Connection row, as the VPN is now.
+    void showConnection() const;
     // Fills in what the server list holds; `ok` is false when it could not
     // be read.
     void showServers(bool ok);

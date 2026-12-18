@@ -56,6 +56,10 @@ public:
     // "Secaucus, New Jersey, United States", "United States", or for an empty
     // country code "every server".
     static QString placeName(const QString& countryCode, const QString& city);
+    // Whether measuring this place would run through the connection as it is:
+    // a city's download speed while connected to one of its servers. Nothing
+    // is switched, so there is nothing to ask about or go back to.
+    [[nodiscard]] bool measuresThroughConnection(Kind kind, const QString& countryCode, const QString& city) const;
 
     // Measures a city, a country (empty city) or every server (empty country
     // code). Reports through finished(); does nothing while busy().
@@ -106,6 +110,8 @@ private:
     void recordDownload(const QString& server, const QString& city, double mbps);
     // Puts the VPN back as it was (connected again, or off), then ends.
     void leave();
+    // Whether the VPN is on the very server it was on before: nothing to go back to.
+    [[nodiscard]] bool backWhereItWas() const;
     void end(bool ok, const QString& message);
     [[nodiscard]] QString resumeName() const;
 
@@ -129,6 +135,8 @@ private:
     // The test through the current connection was tried a second time.
     bool m_retried = false;
     std::optional<ConnectRequest> m_resume;  // where to connect again after
+    // The test runs through the user's own connection, which is left as it is.
+    bool m_keepsConnection = false;
     bool m_controlsConnection = false;
     bool m_canceled = false;
     // The outcome, reported once the VPN is back as it was.

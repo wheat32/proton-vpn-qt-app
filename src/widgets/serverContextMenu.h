@@ -21,7 +21,9 @@ public:
     // open dropdown, `popup` is the dropdown's popup window: the menu opens
     // over it, which stays open, unless Properties is chosen, as the window
     // could not take input under it.
-    static void exec(VpnManager* manager, const QString& countryCode, const QString& countryName,
-                     const QString& city, const QPoint& globalPos, QWidget* window,
-                     QWidget* popup = nullptr);
+    // The location is taken by value: the menu, a measurement and the
+    // Properties window each wait for the user, and whatever the caller's
+    // strings belong to may be gone by the time they are needed.
+    static void exec(VpnManager* manager, QString countryCode, QString countryName, QString city,
+                     const QPoint& globalPos, QWidget* window, QWidget* popup = nullptr);
 };

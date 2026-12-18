@@ -78,6 +78,8 @@ void ServerRater::measure(const Kind kind, const QString& countryCode, const QSt
     m_ok = false;
     m_message.clear();
     m_resume.reset();
+    m_keepsConnection = false;
+    m_retried = false;
     m_serverRun = false;
     m_queue.clear();
     m_total = 0;
@@ -369,6 +371,14 @@ void ServerRater::startDownloads()
     }
     if (m_city.isEmpty() == false)
     {
+        if (measuresThroughConnection(m_kind, m_countryCode, m_city) == true)
+        {
+            DBG_APP(QStringLiteral("Already connected there: measuring through the connection as it is."));
+            m_keepsConnection = true;
+            m_resume.reset();
+            startDownload();
+            return;
+        }
         connectToPlace();
         return;
     }
@@ -379,6 +389,15 @@ void ServerRater::startDownloads()
         return;
     }
     m_queue = DownloadStats::targets(m_servers);
+    // The server the VPN is on goes last, so the run ends where it began.
+    if (m_resume.has_value() == true && m_resume->server.isEmpty() == false)
+    {
+        const QString onServer = m_resume->server;
+        std::stable_partition(m_queue.begin(), m_queue.end(), [&onServer](const ServerList::Server& server)
+        {
+            return server.name.compare(onServer, Qt::CaseInsensitive) != 0;
+        });
+    }
     if (m_queue.isEmpty() == true)
     {
         m_message = tr("No servers here are online to measure.");
@@ -466,6 +485,11 @@ void ServerRater::startDownload()
                                                .arg(QLocale().toString(m_total - m_queue.size()),
                                                     QLocale().toString(m_total), m_current.name));
     }
+    else if (m_keepsConnection == true)
+    {
+        setPhase(Phase::Downloading, tr("Measuring the download speed through %1…")
+                                         .arg(StatusMonitor::parseServerName(m_manager->connectedServer())));
+    }
     else
     {
         setPhase(Phase::Downloading, tr("Measuring the download speed…"));
@@ -540,6 +564,12 @@ void ServerRater::recordDownload(const QString& server, const QString& city, con
 
 void ServerRater::leave()
 {
+    // Measured through the user's connection, or ended on the server it was on.
+    if (m_keepsConnection == true || backWhereItWas() == true)
+    {
+        end(m_ok, m_message);
+        return;
+    }
     if (m_resume.has_value() == true)
     {
         m_controlsConnection = true;
@@ -556,15 +586,35 @@ void ServerRater::leave()
     end(m_ok, m_message);
 }
 
+bool ServerRater::backWhereItWas() const
+{
+    // Only a server named can be told apart: "the fastest in a city" may be another one each time.
+    if (m_resume.has_value() == false || m_resume->server.isEmpty() == true) return false;
+    if (m_manager->currentState() != VpnState::Connected) return false;
+    return StatusMonitor::parseServerName(m_manager->connectedServer()).compare(m_resume->server, Qt::CaseInsensitive)
+        == 0;
+}
+
 void ServerRater::end(const bool ok, const QString& message)
 {
     m_phase = Phase::Idle;
     m_controlsConnection = false;
     m_resume.reset();
+    m_keepsConnection = false;
     m_servers.clear();
     m_serverRun = false;
     m_queue.clear();
     emit finished(ok, message);
+}
+
+bool ServerRater::measuresThroughConnection(const Kind kind, const QString& countryCode, const QString& city) const
+{
+    if (kind != Kind::Download || m_manager->currentState() != VpnState::Connected) return false;
+    const ServerListCache& cache = ServerListCache::instance();
+    // Without the list a Secure Core server cannot be told apart.
+    if (cache.hasServers() == false) return false;
+    return DownloadStats::connectedThere(cache.servers(), StatusMonitor::parseServerName(m_manager->connectedServer()),
+                                         countryCode, city);
 }
 
 // static
