@@ -6,10 +6,13 @@
 #include <QMap>
 #include <QPainter>
 #include <QPixmap>
+#include <QPixmapCache>
 #include <QSvgRenderer>
 #include <QTimeZone>
+#include <QTransform>
 #include "geoUtils.h"
 #include "widgets/pixmapCache.h"
+#include "widgets/scaledIcon.h"
 
 namespace GeoUtils
 {
@@ -572,51 +575,67 @@ QString detectUserCountry()
 }
 
 // ---------------------------------------------------------------------------
-// svgPixmap
+// SVG drawing
 // ---------------------------------------------------------------------------
-QPixmap svgPixmap(const QString& resourcePath, int width, int height)
+QPixmap svgPixmap(const QString& resourcePath, const QSize& size, const qreal dpr, const QColor& tint)
 {
-    // Render at the screen's device pixel ratio and tag the pixmap with it.
-    // Rendering at the logical size and letting the compositor upscale is what
-    // made every flag, nav icon and tray icon look soft on HiDPI displays.
-    const qreal dpr = (qApp != nullptr) ? qApp->devicePixelRatio() : 1.0;
-
     QSvgRenderer renderer(resourcePath);
-    QPixmap pixmap = blankPixmap(QSizeF(width, height), dpr);
+    QPixmap pixmap = blankPixmap(QSizeF(size), dpr);
     QPainter painter(&pixmap);
-    renderer.render(&painter);
+    // Without bounds, QSvgRenderer fills the pixmap's physical size in logical
+    // coordinates, which draws the icon too large and cuts it off when scaled.
+    const QRectF bounds(QPointF(0, 0), pixmap.deviceIndependentSize());
+    renderer.render(&painter, bounds);
+    if (tint.isValid() == true)
+    {
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        painter.fillRect(bounds, tint);
+    }
     return pixmap;
 }
 
-QPixmap svgPixmap(const QString& resourcePath, int size)
+void drawSvg(QPainter* painter, const QRectF& rect, const QString& resourcePath, const QColor& tint)
 {
-    return svgPixmap(resourcePath, size, size);
+    // The painted device's own ratio: with fractional scaling on Wayland the
+    // application's is rounded up (2 on a 160% display).
+    const qreal dpr = painter->device()->devicePixelRatioF();
+    const QSize size = rect.size().toSize();
+    const QString key = QStringLiteral("svg %1 %2x%3 @%4 %5")
+                            .arg(resourcePath).arg(size.width()).arg(size.height()).arg(dpr)
+                            .arg(tint.isValid() == true ? tint.name(QColor::HexArgb) : QString());
+    QPixmap pixmap;
+    if (QPixmapCache::find(key, &pixmap) == false)
+    {
+        pixmap = svgPixmap(resourcePath, size, dpr, tint);
+        QPixmapCache::insert(key, pixmap);
+    }
+
+    // On whole device pixels, where the pixmap is copied as it is.
+    const QTransform toDevice = painter->deviceTransform();
+    const QPointF corner = toDevice.map(rect.topLeft()).toPoint();
+    painter->save();
+    painter->setRenderHint(QPainter::SmoothPixmapTransform);
+    painter->drawPixmap(toDevice.inverted().map(corner), pixmap);
+    painter->restore();
 }
 
-QPixmap svgPixmap(const QString& resourcePath, int width, int height, const QColor& tint)
+QIcon svgIcon(const QString& resourcePath, const QSize& size, const QColor& tint)
 {
-    QPixmap pixmap = svgPixmap(resourcePath, width, height);
-    QPainter painter(&pixmap);
-    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    // Painter coordinates are logical (the pixmap carries a device pixel
-    // ratio), so fill the device-independent area rather than pixmap.rect().
-    painter.fillRect(QRectF(QPointF(0, 0), pixmap.deviceIndependentSize()), tint);
-    return pixmap;
+    return scaledIcon(size, [&](QPainter* painter)
+    {
+        drawSvg(painter, QRectF(QPointF(0, 0), QSizeF(size)), resourcePath, tint);
+    });
 }
 
-QPixmap svgPixmap(const QString& resourcePath, int size, const QColor& tint)
+QIcon svgDesktopIcon(const QString& resourcePath, const int size)
 {
-    return svgPixmap(resourcePath, size, size, tint);
-}
-
-QPixmap svgPixmap(const QString& resourcePath, int size, Qt::GlobalColor tint)
-{
-    return svgPixmap(resourcePath, size, size, QColor(tint));
-}
-
-QPixmap svgPixmap(const QString& resourcePath, int width, int height, Qt::GlobalColor tint)
-{
-    return svgPixmap(resourcePath, width, height, QColor(tint));
+    QIcon icon;
+    for (const qreal ratio : ScaledIconDetail::RATIOS)
+    {
+        const int pixels = qRound(size * ratio);
+        icon.addPixmap(svgPixmap(resourcePath, {pixels, pixels}, 1.0));
+    }
+    return icon;
 }
 
 // ---------------------------------------------------------------------------
@@ -640,7 +659,7 @@ QIcon flagIcon(const QString& countryCode)
     }
 
     // Render flags at 4:3 so they keep their natural aspect ratio.
-    const QIcon icon(svgPixmap(path, FLAG_ICON_WIDTH, FLAG_ICON_HEIGHT));
+    const QIcon icon = svgIcon(path, {FLAG_ICON_WIDTH, FLAG_ICON_HEIGHT});
     cache.insert(key, icon);
     return icon;
 }

@@ -13,7 +13,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QToolButton>
-#include "pixmapCache.h"
+#include "scaledIcon.h"
 #include "../favoritesManager.h"
 #include "../geoUtils.h"
 
@@ -46,12 +46,10 @@ inline QIcon starIcon(const QString& resourcePath, const QColor& color)
 {
     using namespace StarButtonConstants;
 
-    const QPixmap star = GeoUtils::svgPixmap(resourcePath, STAR_ICON_SIZE, color);
-    QPixmap box = blankPixmap(QSizeF(STAR_ICON_BOX, STAR_ICON_BOX), star.devicePixelRatio());
-    QPainter painter(&box);
-    painter.drawPixmap(0, 0, star);
-    painter.end();
-    return QIcon(box);
+    return scaledIcon(QSizeF(STAR_ICON_BOX, STAR_ICON_BOX), [&](QPainter* painter)
+    {
+        GeoUtils::drawSvg(painter, QRectF(0, 0, STAR_ICON_SIZE, STAR_ICON_SIZE), resourcePath, color);
+    });
 }
 } // namespace StarButtonDetail
 

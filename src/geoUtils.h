@@ -1,8 +1,13 @@
 #pragma once
 
+#include <QColor>
 #include <QIcon>
 #include <QPixmap>
+#include <QRectF>
+#include <QSize>
 #include <QString>
+
+class QPainter;
 
 // ---------------------------------------------------------------------------
 // GeoUtils - shared utilities for country detection and flag icon loading.
@@ -53,27 +58,21 @@ namespace GeoUtils
     // running it over already-expanded text is a no-op.
     QString withUsStates(const QString& text);
 
-    // Render an SVG resource path into a QPixmap at the given pixel size.
-    QPixmap svgPixmap(const QString& resourcePath, int size = 16);
+    // An SVG resource as a pixmap of `size` device-independent pixels, sharp at
+    // the device pixel ratio `dpr`. A valid `tint` replaces its colors.
+    QPixmap svgPixmap(const QString& resourcePath, const QSize& size, qreal dpr, const QColor& tint = QColor());
 
-    // Render an SVG resource path into a QPixmap with explicit dimensions.
-    // Useful for non-square assets such as 4:3 flags.
-    QPixmap svgPixmap(const QString& resourcePath, int width, int height);
+    // Draws an SVG resource into `rect`, sharp on whatever `painter` paints on.
+    // What was drawn is cached, so this is cheap to call from a paint event.
+    void drawSvg(QPainter* painter, const QRectF& rect, const QString& resourcePath, const QColor& tint = QColor());
 
-    // Same as above but color-tints the rendered pixmap.
-    // Uses CompositionMode_SourceIn to replace color while preserving alpha.
-    QPixmap svgPixmap(const QString& resourcePath, int size, const QColor& tint);
-    QPixmap svgPixmap(const QString& resourcePath, int width, int height, const QColor& tint);
+    // An SVG resource as an icon that stays sharp when the display's scale changes.
+    QIcon svgIcon(const QString& resourcePath, const QSize& size, const QColor& tint = QColor());
 
-    // Overloads for Qt's named colors.
-    //
-    // These exist to close an overload-resolution trap: Qt::GlobalColor is an
-    // enum, so svgPixmap(path, 80, Qt::white) would otherwise pick the
-    // (path, width, height) overload - enum-to-int is a standard conversion and
-    // beats the user-defined conversion to QColor - and silently render an
-    // 80x3 pixmap (Qt::white == 3) instead of a white-tinted 80x80 one.
-    QPixmap svgPixmap(const QString& resourcePath, int size, Qt::GlobalColor tint);
-    QPixmap svgPixmap(const QString& resourcePath, int width, int height, Qt::GlobalColor tint);
+    // A square SVG resource as an icon for the desktop to show (the tray, the
+    // window, a notification). The desktop asks for sizes in pixels, for which
+    // Qt only ever hands out an svgIcon()'s 1x pixmap, so this has plain ones.
+    QIcon svgDesktopIcon(const QString& resourcePath, int size);
 
     // Return a QIcon for the given country code using the embedded /flags/
     // resources (e.g. "US" -> :/flags/us).  Icons are cached so each SVG is

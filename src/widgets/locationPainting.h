@@ -30,9 +30,6 @@ struct Colors
 // The current theme's.
 const Colors& colors();
 
-// An SVG drawn once at this size (and tint) and kept: rows are drawn on every scroll.
-QPixmap cachedSvg(const QString& resource, int width, int height, const QColor& tint = QColor());
-
 // A country's flag, with rounded corners and a hairline edge.
 void drawFlag(QPainter* painter, const QRect& rect, const QString& countryCode);
 

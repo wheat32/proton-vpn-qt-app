@@ -14,6 +14,7 @@ class QPushButton;
 class QScrollArea;
 class QTimer;
 class QToolButton;
+class SvgLabel;
 
 // The Account page: who is signed in and on which plan, what the Proton VPN
 // CLI allows that plan (the app, an unofficial front-end, can do no more), a
@@ -45,7 +46,7 @@ private:
     QLabel*        m_planText = nullptr;
     QWidget*       m_featureList = nullptr;
     // Each feature row's icon: a check on Plus, a lock on the free plan.
-    QList<QLabel*> m_featureIcons;
+    QList<SvgLabel*> m_featureIcons;
     // The free plan's note on who decides the plans, with a link to them.
     QWidget*       m_planFooter = nullptr;
     QTimer*        m_spinnerTimer = nullptr;

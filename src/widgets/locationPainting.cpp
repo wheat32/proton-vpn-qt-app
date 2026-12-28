@@ -53,23 +53,6 @@ const Colors& colors()
     return ThemeManager::isDark() == true ? dark : light;
 }
 
-QPixmap cachedSvg(const QString& resource, const int width, const int height, const QColor& tint)
-{
-    static QHash<QString, QPixmap> cache;
-    const QString key = QStringLiteral("%1 %2x%3 %4 @%5")
-                            .arg(resource).arg(width).arg(height).arg(tint.isValid() == true ? tint.name() : QString())
-                            .arg(qGuiApp->devicePixelRatio());
-    const auto cached = cache.constFind(key);
-    if (cached != cache.constEnd())
-    {
-        return cached.value();
-    }
-    const QPixmap pixmap = tint.isValid() == true ? GeoUtils::svgPixmap(resource, width, height, tint)
-                                                  : GeoUtils::svgPixmap(resource, width, height);
-    cache.insert(key, pixmap);
-    return pixmap;
-}
-
 void drawFlag(QPainter* painter, const QRect& rect, const QString& countryCode)
 {
     const QRectF flagRect = QRectF(rect).adjusted(HALF_PIXEL, HALF_PIXEL, -HALF_PIXEL, -HALF_PIXEL);
@@ -78,8 +61,7 @@ void drawFlag(QPainter* painter, const QRect& rect, const QString& countryCode)
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setClipPath(rounded);
-    painter->drawPixmap(rect, cachedSvg(QStringLiteral(":/flags/") + countryCode.toLower(), rect.width(),
-                                        rect.height()));
+    GeoUtils::drawSvg(painter, rect, QStringLiteral(":/flags/") + countryCode.toLower());
     painter->setClipping(false);
     painter->setPen(FLAG_EDGE);
     painter->setBrush(Qt::NoBrush);

@@ -19,7 +19,9 @@
 #include "../uiHelpers.h"
 #include "../rating/ratingFormat.h"
 #include "../widgets/elidaLabel.h"
+#include "../widgets/scaledIcon.h"
 #include "../widgets/styleUtils.h"
+#include "../widgets/svgLabel.h"
 
 namespace
 {
@@ -58,27 +60,22 @@ constexpr QColor LOCKED(0x88, 0x88, 0xaa);
 const QString MANAGE_URL  = QStringLiteral("https://account.protonvpn.com");
 const QString UPGRADE_URL = QStringLiteral("https://account.protonvpn.com/pricing");
 
-QPixmap featureIcon(const AccountType type)
+void setFeatureIcon(SvgLabel* label, const AccountType type)
 {
     const QString resource = type == AccountType::Free ? QStringLiteral(":/assets/lock-fill.svg")
                                                        : QStringLiteral(":/assets/check-white.svg");
-    return GeoUtils::svgPixmap(resource, FEATURE_ICON, FEATURE_ICON, type == AccountType::Free ? LOCKED : ACCENT);
+    label->setSvg(resource, {FEATURE_ICON, FEATURE_ICON}, type == AccountType::Free ? LOCKED : ACCENT);
 }
 
 // The "opens in your browser" arrow, with room after it: a button draws its
 // icon hard against its text.
 QIcon linkIcon()
 {
-    const QPixmap arrow = GeoUtils::svgPixmap(QStringLiteral(":/assets/box-arrow-up-right.svg"), LINK_ICON, LINK_ICON,
-                                              ACCENT);
-    const qreal ratio = arrow.devicePixelRatio();
-    QPixmap padded(QSize(LINK_ICON + LINK_ICON_GAP, LINK_ICON) * ratio);
-    padded.setDevicePixelRatio(ratio);
-    padded.fill(Qt::transparent);
-    QPainter painter(&padded);
-    painter.drawPixmap(0, 0, arrow);
-    painter.end();
-    return QIcon(padded);
+    return scaledIcon(QSizeF(LINK_ICON + LINK_ICON_GAP, LINK_ICON), [](QPainter* painter)
+    {
+        GeoUtils::drawSvg(painter, QRectF(0, 0, LINK_ICON, LINK_ICON),
+                          QStringLiteral(":/assets/box-arrow-up-right.svg"), ACCENT);
+    });
 }
 
 // A card's button beside its text, or under it when there is not room.
@@ -279,7 +276,7 @@ AccountPage::AccountPage(VpnManager* manager, QWidget* parent)
         text->setObjectName(QStringLiteral("featureText"));
         text->setWordWrap(true);
         // As tall as the text's first line, so the icon is centered on it.
-        QLabel* icon = new QLabel(m_featureList);
+        SvgLabel* icon = new SvgLabel(m_featureList);
         icon->setFixedSize(FEATURE_ICON, text->fontMetrics().height());
         icon->setAlignment(Qt::AlignCenter);
         row->addWidget(icon, 0, Qt::AlignTop);
@@ -445,10 +442,9 @@ void AccountPage::onAccountTypeReady(const AccountType type)
     m_planBadge->setVisible(known);
     m_featureList->setVisible(known);
     m_planFooter->setVisible(type == AccountType::Free);
-    const QPixmap icon = featureIcon(type);
-    for (QLabel* label : m_featureIcons)
+    for (SvgLabel* label : m_featureIcons)
     {
-        label->setPixmap(icon);
+        setFeatureIcon(label, type);
     }
     fitButtons();
 }

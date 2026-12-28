@@ -6,9 +6,8 @@
 // SVG or a gradient each time was most of that cost.
 //
 // The cache is keyed on the inputs (size, device pixel ratio, theme, ...),
-// never on values read back from the pixmap: a helper may tag a pixmap with a
-// different ratio than the one asked for (GeoUtils::svgPixmap() uses the
-// application's), and a cache comparing against that rebuilds on every paint.
+// never on values read back from the pixmap: those may be rounded, and a cache
+// comparing against them rebuilds on every paint.
 
 #include <QPixmap>
 #include <QSizeF>

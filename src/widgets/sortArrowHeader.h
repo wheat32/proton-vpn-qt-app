@@ -44,9 +44,9 @@ protected:
         const QString icon = sortIndicatorOrder() == Qt::AscendingOrder
             ? QStringLiteral(":/assets/chevron-up.svg")
             : QStringLiteral(":/assets/chevron-down.svg");
-        const QPixmap arrow = GeoUtils::svgPixmap(icon, ARROW_SIZE,
-                                                  ThemeManager::isDark() == true ? ARROW_ON_DARK : ARROW_ON_LIGHT);
-        painter->drawPixmap(rect.right() - ARROW_MARGIN - ARROW_SIZE,
-                            rect.center().y() - ARROW_SIZE / 2, arrow);
+        GeoUtils::drawSvg(painter,
+                          QRect(rect.right() - ARROW_MARGIN - ARROW_SIZE, rect.center().y() - ARROW_SIZE / 2,
+                                ARROW_SIZE, ARROW_SIZE),
+                          icon, ThemeManager::isDark() == true ? ARROW_ON_DARK : ARROW_ON_LIGHT);
     }
 };

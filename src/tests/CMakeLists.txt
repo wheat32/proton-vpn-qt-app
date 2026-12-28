@@ -315,6 +315,8 @@ add_qt_test(tst_cliErrorSummary
 add_qt_test(tst_numberSpinner
     tst_numberSpinner.cpp
     ../widgets/numberSpinner.h
+    ../geoUtils.h
+    ../geoUtils.cpp
 )
 target_link_libraries(tst_numberSpinner Qt6::Widgets Qt6::Svg)
 

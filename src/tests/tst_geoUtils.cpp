@@ -1,5 +1,44 @@
+#include <QPainter>
 #include <QtTest/QtTest>
 #include "geoUtils.h"
+#include "widgets/pixmapCache.h"
+
+namespace
+{
+constexpr QSize TEST_ICON_SIZE(32, 32);
+constexpr int MARGIN_TOLERANCE = 1; // pixels, for antialiased edges
+const QString POWER_ICON = QStringLiteral(":/assets/power.svg");
+
+void addRatios()
+{
+    QTest::addColumn<qreal>("ratio");
+    QTest::newRow("100%") << 1.0;
+    QTest::newRow("125%") << 1.25;
+    QTest::newRow("160%") << 1.6;
+    QTest::newRow("200%") << 2.0;
+    QTest::newRow("250%") << 2.5;
+}
+
+// How much the left and right margins differ. The power icon is symmetric, so
+// uneven ones mean it was cut off.
+int marginDifference(const QImage& image)
+{
+    int left = image.width();
+    int right = 0;
+    for (int y = 0; y < image.height(); ++y)
+    {
+        for (int x = 0; x < image.width(); ++x)
+        {
+            if (qAlpha(image.pixel(x, y)) > 0)
+            {
+                left = qMin(left, x);
+                right = qMax(right, x);
+            }
+        }
+    }
+    return qAbs(left - (image.width() - 1 - right));
+}
+} // namespace
 
 class TstGeoUtils : public QObject
 {
@@ -222,33 +261,71 @@ private slots:
         QVERIFY(GeoUtils::withUsStates(QString()).isEmpty());
     }
 
-    // svgPixmap tint overloads ------------------------------------------------
+    // SVG drawing -------------------------------------------------------------
 
-    void svgPixmap_namedColorTint_keepsRequestedSize()
+    void svgPixmap_anyRatio_drawsWholeIcon_data()
     {
-        // Regression guard: Qt::GlobalColor is an enum, so a named color used
-        // as a tint used to bind to the (width, height) overload instead -
-        // Qt::white == 3 produced a 16x3 strip that callers then stretched.
-        const QPixmap tinted =
-            GeoUtils::svgPixmap(QStringLiteral(":/assets/power.svg"), 16, Qt::white);
-
-        QCOMPARE(tinted.deviceIndependentSize(), QSizeF(16, 16));
+        addRatios();
     }
 
-    void svgPixmap_namedColorTint_matchesQColorTint()
+    void svgPixmap_anyRatio_drawsWholeIcon()
     {
-        const QPixmap named =
-            GeoUtils::svgPixmap(QStringLiteral(":/assets/power.svg"), 16, Qt::white);
-        const QPixmap explicitColor =
-            GeoUtils::svgPixmap(QStringLiteral(":/assets/power.svg"), 16, QColor(Qt::white));
-
-        QCOMPARE(named.toImage(), explicitColor.toImage());
+        // Regression guard (issue 77): scaled displays showed only the top-left part of each icon.
+        QFETCH(const qreal, ratio);
+        const QPixmap pixmap = GeoUtils::svgPixmap(POWER_ICON, TEST_ICON_SIZE, ratio);
+        QCOMPARE(pixmap.size(), (QSizeF(TEST_ICON_SIZE) * ratio).toSize());
+        QVERIFY(marginDifference(pixmap.toImage()) <= MARGIN_TOLERANCE);
     }
 
-    void svgPixmap_explicitDimensions_areHonored()
+    void drawSvg_anyRatio_drawsWholeIconAtTheDevicesRatio_data()
     {
-        const QPixmap wide =
-            GeoUtils::svgPixmap(QStringLiteral(":/assets/power.svg"), 20, 15);
+        addRatios();
+    }
+
+    void drawSvg_anyRatio_drawsWholeIconAtTheDevicesRatio()
+    {
+        QFETCH(const qreal, ratio);
+        QPixmap device = blankPixmap(QSizeF(TEST_ICON_SIZE), ratio);
+        QPainter painter(&device);
+        GeoUtils::drawSvg(&painter, QRectF(QPointF(0, 0), QSizeF(TEST_ICON_SIZE)), POWER_ICON, Qt::white);
+        painter.end();
+
+        // The same pixels as drawing it at that ratio: nothing was resized.
+        const QPixmap direct = GeoUtils::svgPixmap(POWER_ICON, TEST_ICON_SIZE, ratio, Qt::white);
+        QCOMPARE(device.toImage(), direct.toImage());
+    }
+
+    void svgIcon_anyRatio_hasEnoughPixels_data()
+    {
+        addRatios();
+    }
+
+    void svgIcon_anyRatio_hasEnoughPixels()
+    {
+        // An icon made at one ratio comes back too small, and blurry, at a higher one.
+        QFETCH(const qreal, ratio);
+        const QIcon icon = GeoUtils::svgIcon(POWER_ICON, TEST_ICON_SIZE);
+        const QPixmap pixmap = icon.pixmap(TEST_ICON_SIZE, ratio);
+        QCOMPARE(pixmap.size(), TEST_ICON_SIZE * ratio);
+        QVERIFY(marginDifference(pixmap.toImage()) <= MARGIN_TOLERANCE);
+    }
+
+    void svgDesktopIcon_everySizeOffered_isDeliveredInFull()
+    {
+        // As a system tray gets it: each size on offer, asked for at scale 1.
+        const QIcon icon = GeoUtils::svgDesktopIcon(POWER_ICON, TEST_ICON_SIZE.width());
+        const QList<QSize> sizes = icon.availableSizes();
+        QVERIFY(sizes.contains(TEST_ICON_SIZE));
+        QVERIFY(sizes.contains(TEST_ICON_SIZE * 2));
+        for (const QSize& size : sizes)
+        {
+            QCOMPARE(icon.pixmap(size, 1.0).size(), size);
+        }
+    }
+
+    void svgPixmap_nonSquareSize_isHonored()
+    {
+        const QPixmap wide = GeoUtils::svgPixmap(POWER_ICON, {20, 15}, 1.0);
         QCOMPARE(wide.deviceIndependentSize(), QSizeF(20, 15));
     }
 
@@ -257,8 +334,7 @@ private slots:
         // A tinted icon must still have opaque pixels: the overload mix-up
         // showed up as a 16x3 sliver stretched over the button.
         const QImage image =
-            GeoUtils::svgPixmap(QStringLiteral(":/assets/power.svg"), 32,
-                                QColor(Qt::white)).toImage();
+            GeoUtils::svgPixmap(POWER_ICON, TEST_ICON_SIZE, 1.0, Qt::white).toImage();
 
         bool anyOpaque = false;
         for (int y = 0; y < image.height() && anyOpaque == false; ++y)

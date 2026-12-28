@@ -1,7 +1,6 @@
 #pragma once
 
 #include <optional>
-#include <tuple>
 #include <QElapsedTimer>
 #include <QPointer>
 #include <QPushButton>
@@ -13,7 +12,7 @@
 #include "../widgets/pickerBase.h"
 #include "../widgets/pickerDrawer.h"
 #include "../widgets/infoBanner.h"
-#include "../widgets/pixmapCache.h"
+#include "../widgets/svgLabel.h"
 #include "../widgets/svgBanner.h"
 #include "../widgets/globeWidget.h"
 #include "../widgets/hintBubble.h"
@@ -56,7 +55,6 @@ private:
     qreal m_scale = 1.0;
     // The power icon by size, screen ratio and theme: the background globe
     // repaints the button on every frame.
-    PixmapCache<std::tuple<int, qreal, bool>> m_iconCache;
     qreal m_spinAngle = 0.0;
     bool m_hovered = false;
     bool m_pressed = false;
@@ -112,7 +110,7 @@ private:
     QString m_selectedCity;
     bool    m_unknownConnection = false;
 
-    QLabel*  m_flagLabel;
+    SvgLabel* m_flagLabel;
     QTimer*  m_loadingTimer = nullptr;
     int      m_loadingFrame = 0;
 };
@@ -161,7 +159,7 @@ private:
     // Draws the header's clock in the theme's icon color.
     void updateClockIcon();
 
-    QLabel* m_clockIcon = nullptr;
+    SvgLabel* m_clockIcon = nullptr;
 };
 
 // ---------------------------------------------------------------------------
@@ -283,7 +281,7 @@ private:
     FavoritesPicker*  m_favoritesPicker  = nullptr;
     PickerDrawer*     m_drawer           = nullptr;
     QFrame*           m_drawerNotch      = nullptr;
-    QLabel*           m_drawerNotchIcon  = nullptr;
+    SvgLabel*         m_drawerNotchIcon  = nullptr;
     // Everything but the quick settings panel: the logo, the content and the
     // dropdowns. Its width is mainWidth().
     QWidget*          m_mainColumn       = nullptr;

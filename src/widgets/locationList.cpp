@@ -1,6 +1,7 @@
 #include "locationList.h"
 #include "locationPainting.h"
 #include "../favoritesManager.h"
+#include "../geoUtils.h"
 #include "../uiHelpers.h"
 #include "../cli/serverFilters.h"
 #include "../rating/ratingFormat.h"
@@ -96,7 +97,6 @@ constexpr QColor STAR_FILLED(0xff, 0xd2, 0x4a);
 constexpr QColor STAR_EMPTY(0x77, 0x77, 0x99);
 
 using LocationPainting::Colors;
-using LocationPainting::cachedSvg;
 using LocationPainting::colors;
 
 QFont sizedFont(const QFont& base, const int pixels, const QFont::Weight weight)
@@ -374,8 +374,7 @@ public:
             painter->drawText(g.text, Qt::AlignLeft | Qt::AlignVCenter, g.title);
             for (const auto& [feature, rect] : g.features)
             {
-                painter->drawPixmap(rect, cachedSvg(QLatin1String(kServerFeatures[feature].resource), FEATURE_ICON,
-                                                    FEATURE_ICON));
+                GeoUtils::drawSvg(painter, rect, QLatin1String(kServerFeatures[feature].resource));
             }
             if (g.connected.isValid() == true)
             {
@@ -555,12 +554,12 @@ private:
         const bool favorite = FavoritesManager::instance().isFavorite(item.countryCode, item.city);
         // An empty star only on the row being looked at, so the list is not a column of them.
         if (favorite == false && rowActive == false) return;
-        const QPixmap star = favorite == true
-            ? cachedSvg(QStringLiteral(":/assets/star-fill.svg"), STAR_ICON, STAR_ICON, STAR_FILLED)
-            : cachedSvg(QStringLiteral(":/assets/star.svg"), STAR_ICON, STAR_ICON, STAR_EMPTY);
-        painter->drawPixmap(QRect(rect.center().x() - STAR_ICON / 2, rect.center().y() - STAR_ICON / 2, STAR_ICON,
-                                  STAR_ICON),
-                            star);
+        GeoUtils::drawSvg(painter,
+                          QRect(rect.center().x() - STAR_ICON / 2, rect.center().y() - STAR_ICON / 2, STAR_ICON,
+                                STAR_ICON),
+                          favorite == true ? QStringLiteral(":/assets/star-fill.svg")
+                                           : QStringLiteral(":/assets/star.svg"),
+                          favorite == true ? STAR_FILLED : STAR_EMPTY);
     }
 
     void drawButton(QPainter* painter, const QRect& rect, const QFont& font, const bool pointed,
@@ -581,8 +580,8 @@ private:
         // The lock, then the text, centered together.
         const int textW = QFontMetrics(textFont).horizontalAdvance(m_list->actionText());
         const int left = rect.center().x() - (LOCK_ICON + LOCK_GAP + textW) / 2;
-        painter->drawPixmap(QRect(left, rect.center().y() - LOCK_ICON / 2, LOCK_ICON, LOCK_ICON),
-                            cachedSvg(QStringLiteral(":/assets/lock-fill.svg"), LOCK_ICON, LOCK_ICON, c.lockedText));
+        GeoUtils::drawSvg(painter, QRect(left, rect.center().y() - LOCK_ICON / 2, LOCK_ICON, LOCK_ICON),
+                          QStringLiteral(":/assets/lock-fill.svg"), c.lockedText);
         painter->drawText(QRect(left + LOCK_ICON + LOCK_GAP, rect.top(), rect.right() - left, rect.height()),
                           Qt::AlignLeft | Qt::AlignVCenter, m_list->actionText());
     }
