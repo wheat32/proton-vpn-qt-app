@@ -31,6 +31,9 @@ modules:
   # so the VPN tunnel's 10.2.0.1 NAT-PMP gateway is directly reachable.
   - name: libnatpmp
     buildsystem: simple
+    # An upstream && within || that is correct as written.
+    build-options:
+      cflags: -Wno-parentheses
     build-commands:
       - make
       - make install INSTALLPREFIX=/app

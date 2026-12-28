@@ -3,6 +3,9 @@
   <id>io.github.wheat32.ProtonVPNQt</id>
   <name>Proton VPN</name>
   <summary>Qt GUI frontend for the ProtonVPN CLI</summary>
+  <developer id="io.github.wheat32">
+    <name>wheat32</name>
+  </developer>
   <categories>
     <category>Network</category>
   </categories>

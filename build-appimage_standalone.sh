@@ -280,11 +280,6 @@ cp "${ICON_DIR}/${APP_ID}.svg" "${APPDIR}/${APP_ID}.svg"
 #   rsvg-convert -w 256 -h 256 proton-vpn-sign.svg -o appimage/io.github.wheat32.ProtonVPNQt.png
 cp "${SCRIPT_DIR}/appimage/${APP_ID}.png" "${APPDIR}/${APP_ID}.png"
 
-# -- Custom AppRun -------------------------------------------------------------
-info "Installing AppRun..."
-cp "${SCRIPT_DIR}/appimage/AppRun" "${APPDIR}/AppRun"
-chmod +x "${APPDIR}/AppRun"
-
 # -- Download linuxdeploy tools (cached after first run) -----------------------
 LINUXDEPLOY="${TOOLS_DIR}/linuxdeploy-${APPIMAGE_ARCH}.AppImage"
 LINUXDEPLOY_QT="${TOOLS_DIR}/linuxdeploy-plugin-qt-${APPIMAGE_ARCH}.AppImage"
@@ -332,7 +327,8 @@ NO_STRIP=1 APPIMAGE_EXTRACT_AND_RUN=1 "${LINUXDEPLOY}" \
     --appdir       "${APPDIR}" \
     --executable   "${APPDIR}/usr/bin/proton_vpn_qt" \
     --desktop-file "${DESKTOP_DST}" \
-    --icon-file    "${ICON_DIR}/${APP_ID}.svg"
+    --icon-file    "${ICON_DIR}/${APP_ID}.svg" \
+    --custom-apprun "${SCRIPT_DIR}/appimage/AppRun"
 
 LINUXDEPLOY_QT_EXTRACTED="${BUILD_ROOT}/linuxdeploy-plugin-qt-extracted"
 if [[ ! -d "${LINUXDEPLOY_QT_EXTRACTED}" ]]; then
@@ -437,7 +433,9 @@ info "Bundling Qt SSL libraries..."
 for lib in libssl.so.3 libcrypto.so.3; do
     src=$(ldconfig -p 2>/dev/null | awk -v lib="${lib}" '$1 == lib {print $NF; exit}' || true)
     if [[ -n "${src}" && -f "${src}" ]]; then
-        cp -n "${src}" "${APPDIR}/usr/lib/"
+        if [[ ! -e "${APPDIR}/usr/lib/${lib}" ]]; then
+            cp "${src}" "${APPDIR}/usr/lib/"
+        fi
         info "  Bundled: ${lib} (${src})"
     else
         warn "  ${lib} not found via ldconfig; Qt TLS will not work"

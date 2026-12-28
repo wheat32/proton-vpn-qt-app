@@ -15,6 +15,12 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# Names the branch actions/checkout creates, which git otherwise warns about.
+env:
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
 jobs:
   # Only the first push with a new version is a release: once its tag exists,
   # every other job is skipped. To republish a version, delete its tag. The
@@ -96,10 +102,11 @@ jobs:
           sudo apt-get install -y \
             cmake ninja-build \
             qt6-base-dev qt6-svg-dev libqt6svg6-dev \
+            qt6-tools-dev qt6-l10n-tools \
             libgl1-mesa-dev jq
 
       - name: Configure
-        run: cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DREQUIRE_TRANSLATIONS=ON
 
       - name: Build
         run: cmake --build build --parallel
