@@ -563,7 +563,19 @@ chmod +x "${APPDIR}/AppRun"
 # -- Create AppImage -----------------------------------------------------------
 mkdir -p "${OUTPUT_DIR}"
 info "Creating AppImage → ${OUTPUT}..."
-APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL}" "${APPDIR}" "${OUTPUT}"
+# appimagetool's metainfo check opens the screenshot links, so one that is briefly
+# unreachable (a 503 from GitHub) fails it: try again before giving up.
+PACKAGE_ATTEMPTS=4
+PACKAGE_RETRY_SECONDS=15
+attempt=1
+until APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL}" "${APPDIR}" "${OUTPUT}"; do
+    if (( attempt >= PACKAGE_ATTEMPTS )); then
+        die "appimagetool failed ${PACKAGE_ATTEMPTS} times; see its output above."
+    fi
+    warn "appimagetool failed (attempt ${attempt} of ${PACKAGE_ATTEMPTS}); trying again in ${PACKAGE_RETRY_SECONDS} s..."
+    sleep "${PACKAGE_RETRY_SECONDS}"
+    attempt=$(( attempt + 1 ))
+done
 
 info "Done: ${OUTPUT}"
 
