@@ -45,7 +45,7 @@ constexpr double SECURITY_KEY_ART_HEIGHT = 120.0;
 
 QIcon svgIcon(const QString& path, const QSize& size = {SVG_ICON_SIZE, SVG_ICON_SIZE})
 {
-    return QIcon(GeoUtils::svgPixmap(path, size.width(), size.height()));
+    return GeoUtils::svgIcon(path, size);
 }
 } // namespace
 

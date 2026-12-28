@@ -10,6 +10,7 @@
 #include "../themeManager.h"
 #include "../globe/countryCenters.h"
 #include "../dialogs/errorDetailsDialog.h"
+#include "../widgets/copyButton.h"
 #include "../widgets/serverContextMenu.h"
 #include "../widgets/svgBanner.h"
 #include "../widgets/starButton.h"
@@ -202,14 +203,9 @@ QWidget* makeConnectionRow(const QString& countryCode, const QString& countryNam
     hbox->setContentsMargins(ROW_H_MARGIN, ROW_V_MARGIN, ROW_H_MARGIN, ROW_V_MARGIN);
     hbox->setSpacing(ROW_SPACING);
 
-    QLabel* flagLbl = new QLabel(row);
-    const QPixmap pm = GeoUtils::svgPixmap(
-        QStringLiteral(":/flags/") + countryCode.toLower(), SMALL_FLAG_PIX_W, SMALL_FLAG_PIX_H);
-    if (pm.isNull() == false)
-    {
-        flagLbl->setPixmap(pm);
-        flagLbl->setFixedSize(SMALL_FLAG_W, SMALL_FLAG_H);
-    }
+    SvgLabel* flagLbl = new SvgLabel(QStringLiteral(":/flags/") + countryCode.toLower(),
+                                     {SMALL_FLAG_PIX_W, SMALL_FLAG_PIX_H}, QColor(), row);
+    flagLbl->setFixedSize(SMALL_FLAG_W, SMALL_FLAG_H);
     hbox->addWidget(flagLbl, 0, Qt::AlignVCenter);
 
     ElideLabel* lbl = new ElideLabel(connectionLabel(countryCode, countryName, city), row);
@@ -385,21 +381,13 @@ void PowerButton::paintEvent(QPaintEvent*)
     }
 
     //  power SVG
-    // Rendered at the scaled size and drawn without the painter's scale: a
-    // pixmap stretched by the painter would come out blurry.
+    // At the scaled size and without the painter's scale: a pixmap stretched
+    // by the painter would come out blurry.
     p.resetTransform();
     const int iconSize = qRound(ICON_SIZE * m_scale);
-    const bool darkMode = ThemeManager::isDark();
-    const QPixmap& icon = m_iconCache.get({iconSize, devicePixelRatioF(), darkMode}, [iconSize, darkMode]()
-    {
-        return darkMode
-            ? GeoUtils::svgPixmap(QStringLiteral(":/assets/power.svg"), iconSize, QColor(Qt::white))
-            : GeoUtils::svgPixmap(QStringLiteral(":/assets/power.svg"), iconSize);
-    });
-    // Point overload, not the rect one: the pixmap is already exactly
-    // iconSize in device-independent pixels, so this blits it without any
-    // rescaling on HiDPI screens.
-    p.drawPixmap(QPointF((width() - iconSize) / 2.0, (height() - iconSize) / 2.0), icon);
+    const QRectF iconRect((width() - iconSize) / 2.0, (height() - iconSize) / 2.0, iconSize, iconSize);
+    GeoUtils::drawSvg(&p, iconRect, QStringLiteral(":/assets/power.svg"),
+                      ThemeManager::isDark() == true ? QColor(Qt::white) : QColor());
 }
 
 void PowerButton::mousePressEvent(QMouseEvent* e)
@@ -477,18 +465,13 @@ LocationPicker::LocationPicker(const QString& countryCode, const QString& countr
     setFixedWidth(PICKER_WIDTH);
 
     // Flag icon for the header's leading slot.
-    m_flagLabel = new QLabel(this);
+    m_flagLabel = new SvgLabel(this);
     if (countryCode.isEmpty() == false)
     {
         // At the header's icon size (see buildHeader()), which is 4:3 like
         // the flag: a square pixmap would stretch it and lose its top and
         // bottom to the label.
-        const QPixmap pm = GeoUtils::svgPixmap(
-            QStringLiteral(":/flags/") + countryCode.toLower(), LEADING_ICON_W, LEADING_ICON_H);
-        if (pm.isNull() == false)
-        {
-            m_flagLabel->setPixmap(pm);
-        }
+        m_flagLabel->setSvg(QStringLiteral(":/flags/") + countryCode.toLower(), {LEADING_ICON_W, LEADING_ICON_H});
     }
 
     buildHeader(m_flagLabel, tr("Selected Location"), tr("\u26a1  Fastest server"));
@@ -659,16 +642,11 @@ void LocationPicker::populate(const QList<QPair<QString, QString>>& cities)
     fbox->setContentsMargins(ROW_H_MARGIN, ROW_V_MARGIN, ROW_H_MARGIN, ROW_V_MARGIN);
     fbox->setSpacing(ROW_SPACING);
 
-    QLabel* fIcon = new QLabel(fastestRow);
+    SvgLabel* fIcon = new SvgLabel(fastestRow);
     if (m_countryCode.isEmpty() == false)
     {
-        const QPixmap pm = GeoUtils::svgPixmap(QStringLiteral(":/flags/") + m_countryCode.toLower(),
-                                               SMALL_FLAG_PIX_W, SMALL_FLAG_PIX_H);
-        if (pm.isNull() == false)
-        {
-            fIcon->setPixmap(pm);
-            fIcon->setFixedSize(SMALL_FLAG_W, SMALL_FLAG_H);
-        }
+        fIcon->setSvg(QStringLiteral(":/flags/") + m_countryCode.toLower(), {SMALL_FLAG_PIX_W, SMALL_FLAG_PIX_H});
+        fIcon->setFixedSize(SMALL_FLAG_W, SMALL_FLAG_H);
     }
     fbox->addWidget(fIcon, 0, Qt::AlignVCenter);
 
@@ -741,8 +719,8 @@ void LocationPicker::populate(const QList<QPair<QString, QString>>& cities)
             });
             if (matched == false) continue;
 
-            QLabel* iconLabel = new QLabel(row);
-            iconLabel->setPixmap(GeoUtils::svgPixmap(QLatin1String(meta.resource), FEATURE_ICON_PIX));
+            SvgLabel* iconLabel = new SvgLabel(QLatin1String(meta.resource), {FEATURE_ICON_PIX, FEATURE_ICON_PIX},
+                                               QColor(), row);
             iconLabel->setFixedSize(FEATURE_ICON_SIZE, FEATURE_ICON_SIZE);
             iconLabel->setAlignment(Qt::AlignCenter);
             iconLabel->setToolTip(translatedFeatureTooltip(meta));
@@ -838,7 +816,7 @@ RecentPicker::RecentPicker(QWidget* parent)
     setFixedWidth(PICKER_WIDTH);
 
     // Clock icon - mirrors the flag icon in LocationPicker for visual parity
-    m_clockIcon = new QLabel(this);
+    m_clockIcon = new SvgLabel(this);
     updateClockIcon();
     buildHeader(m_clockIcon, tr("Recent Connections"), tr("None yet"));
 
@@ -850,8 +828,7 @@ void RecentPicker::updateClockIcon()
     const QColor tintColor = ThemeManager::isDark() == true
         ? NOTCH_ICON_COLOR_DARK_BG
         : NOTCH_ICON_COLOR_LIGHT_BG;
-    m_clockIcon->setPixmap(GeoUtils::svgPixmap(QStringLiteral(":/assets/clock-history.svg"),
-                                               SMALL_ICON_PIX, tintColor));
+    m_clockIcon->setSvg(QStringLiteral(":/assets/clock-history.svg"), {SMALL_ICON_PIX, SMALL_ICON_PIX}, tintColor);
 }
 
 void RecentPicker::changeEvent(QEvent* event)
@@ -902,9 +879,8 @@ FavoritesPicker::FavoritesPicker(QWidget* parent)
     setFixedWidth(PICKER_WIDTH);
 
     // Star icon
-    QLabel* starIcon = new QLabel(this);
-    starIcon->setPixmap(GeoUtils::svgPixmap(QStringLiteral(":/assets/star-fill.svg"),
-                                            SMALL_ICON_PIX, STAR_FILL_COLOR));
+    SvgLabel* starIcon = new SvgLabel(QStringLiteral(":/assets/star-fill.svg"), {SMALL_ICON_PIX, SMALL_ICON_PIX},
+                                      STAR_FILL_COLOR, this);
 
     buildHeader(starIcon, tr("Favorites"), tr("None yet"));
 
@@ -1472,18 +1448,11 @@ void VpnPage::buildPortRow(QWidget* parent, QVBoxLayout* layout)
     btnGroupLayout->addWidget(m_portLabel);
 
     // Right segment - clipboard icon button
-    // Build a white-tinted icon from the SVG asset.
-    const QPixmap clipPix = GeoUtils::svgPixmap(QStringLiteral(":/assets/clipboard2-plus.svg"),
-                                                FEATURE_ICON_PIX, QColor(Qt::white));
-
-    QPushButton* portCopyBtn = new QPushButton(btnGroup);
+    CopyButton* portCopyBtn = new CopyButton(FEATURE_ICON_PIX, btnGroup);
     portCopyBtn->setObjectName(QStringLiteral("portCopyBtn"));
-    portCopyBtn->setIcon(QIcon(clipPix));
-    portCopyBtn->setIconSize({FEATURE_ICON_PIX, FEATURE_ICON_PIX});
     portCopyBtn->setFixedSize(PORT_COPY_BTN_W, m_portLabel->sizeHint().height() > 0
                                                ? m_portLabel->sizeHint().height()
                                                : PORT_COPY_BTN_MIN_H);
-    portCopyBtn->setCursor(Qt::PointingHandCursor);
     portCopyBtn->setToolTip(tr("Copy to Clipboard"));
     connect(portCopyBtn, &QPushButton::clicked, this, [this]()
     {
@@ -1569,7 +1538,7 @@ void VpnPage::buildDrawer()
 
     QVBoxLayout* notchLayout = new QVBoxLayout(m_drawerNotch);
     notchLayout->setContentsMargins(DRAWER_NOTCH_H_MARGIN, 0, DRAWER_NOTCH_H_MARGIN, 0);
-    m_drawerNotchIcon = new QLabel(m_drawerNotch);
+    m_drawerNotchIcon = new SvgLabel(m_drawerNotch);
     m_drawerNotchIcon->setAlignment(Qt::AlignCenter);
     notchLayout->addWidget(m_drawerNotchIcon, 0, Qt::AlignCenter);
     updateDrawerNotchIcon();
@@ -2027,7 +1996,7 @@ void VpnPage::updateDrawerNotchIcon()
     const QColor tintColor = ThemeManager::isDark() == true
         ? NOTCH_ICON_COLOR_DARK_BG
         : NOTCH_ICON_COLOR_LIGHT_BG;
-    m_drawerNotchIcon->setPixmap(GeoUtils::svgPixmap(path, SMALL_ICON_PIX, tintColor));
+    m_drawerNotchIcon->setSvg(path, {SMALL_ICON_PIX, SMALL_ICON_PIX}, tintColor);
 }
 
 void VpnPage::changeEvent(QEvent* event)

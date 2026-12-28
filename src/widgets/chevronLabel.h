@@ -6,9 +6,8 @@
 
 #include <QColor>
 #include <QEvent>
-#include <QLabel>
-#include "../geoUtils.h"
 #include "../themeManager.h"
+#include "svgLabel.h"
 
 namespace ChevronLabelDetail
 {
@@ -17,11 +16,11 @@ constexpr QColor COLOR_ON_DARK(200, 200, 220);
 constexpr QColor COLOR_ON_LIGHT(90, 90, 122);
 } // namespace ChevronLabelDetail
 
-class ChevronLabel : public QLabel
+class ChevronLabel : public SvgLabel
 {
 public:
     explicit ChevronLabel(QWidget* parent = nullptr)
-        : QLabel(parent)
+        : SvgLabel(parent)
     {
         setAttribute(Qt::WA_TransparentForMouseEvents);
         refresh();
@@ -37,7 +36,7 @@ public:
 protected:
     void changeEvent(QEvent* event) override
     {
-        QLabel::changeEvent(event);
+        SvgLabel::changeEvent(event);
         if (event->type() == QEvent::PaletteChange)
         {
             refresh();
@@ -51,7 +50,7 @@ private:
                                                 : QStringLiteral(":/assets/chevron-down.svg");
         const QColor color = ThemeManager::isDark() == true ? ChevronLabelDetail::COLOR_ON_DARK
                                                             : ChevronLabelDetail::COLOR_ON_LIGHT;
-        setPixmap(GeoUtils::svgPixmap(path, ChevronLabelDetail::ICON_SIZE, color));
+        setSvg(path, {ChevronLabelDetail::ICON_SIZE, ChevronLabelDetail::ICON_SIZE}, color);
     }
 
     bool m_expanded = false;

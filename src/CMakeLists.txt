@@ -117,6 +117,9 @@ set(SOURCES
         widgets/numberSpinner.h
         widgets/globeWidget.h
         widgets/pixmapCache.h
+        widgets/scaledIcon.h
+        widgets/svgLabel.h
+        widgets/copyButton.h
         widgets/globeWidget.cpp
         widgets/globeAnimationCombo.h
         widgets/globeAnimationCombo.cpp

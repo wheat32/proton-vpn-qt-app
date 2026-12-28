@@ -18,9 +18,11 @@
 #include "../dialogs/reconnectDialog.h"
 #include "../dialogs/startupServerDialog.h"
 #include "../widgets/cliSettingControls.h"
+#include "../widgets/copyButton.h"
 #include "../widgets/globeAnimationCombo.h"
 #include "../widgets/numberSpinner.h"
-#include "../widgets/pixmapCache.h"
+#include "../widgets/scaledIcon.h"
+#include "../widgets/svgLabel.h"
 #include "../widgets/collapsibleSection.h"
 #include "../widgets/plusDivider.h"
 #include "../widgets/styleUtils.h"
@@ -48,7 +50,6 @@
 #include <QStackedWidget>
 #include <QToolButton>
 #include <QScrollArea>
-#include <QSvgRenderer>
 #include <QSystemTrayIcon>
 #include <QVBoxLayout>
 #include <tuple>
@@ -509,10 +510,14 @@ std::pair<QWidget*, QVBoxLayout*> SettingsPage::addSection(const QString& name, 
     m_navLayout->addWidget(button, 1);
     // Shown in the list only: the segmented control has no room for them.
     QIcon icon;
-    icon.addPixmap(GeoUtils::svgPixmap(iconResource, NAV_ICON_SIZE, NAV_ICON_SIZE, NAV_ICON_COLOR),
-                   QIcon::Normal, QIcon::Off);
-    icon.addPixmap(GeoUtils::svgPixmap(iconResource, NAV_ICON_SIZE, NAV_ICON_SIZE, NAV_ICON_CHECKED),
-                   QIcon::Normal, QIcon::On);
+    for (const auto& [color, state] : {std::pair(NAV_ICON_COLOR, QIcon::Off), std::pair(NAV_ICON_CHECKED, QIcon::On)})
+    {
+        const QColor tint = color;
+        addScaledPixmaps(icon, QSizeF(NAV_ICON_SIZE, NAV_ICON_SIZE), [&](QPainter* painter)
+        {
+            GeoUtils::drawSvg(painter, QRectF(0, 0, NAV_ICON_SIZE, NAV_ICON_SIZE), iconResource, tint);
+        }, QIcon::Normal, state);
+    }
     m_navIcons.append(icon);
     return {column, layout};
 }
@@ -1538,8 +1543,8 @@ void SettingsPage::addAboutRow(QWidget* card, QVBoxLayout* cardLayout)
 
     QHBoxLayout* identity = new QHBoxLayout();
     identity->setSpacing(ABOUT_SPACING);
-    QLabel* logo = new QLabel(row);
-    logo->setPixmap(GeoUtils::svgPixmap(QStringLiteral(":/assets/proton-vpn-sign.svg"), ABOUT_LOGO_SIZE));
+    SvgLabel* logo = new SvgLabel(QStringLiteral(":/assets/proton-vpn-sign.svg"),
+                                  {ABOUT_LOGO_SIZE, ABOUT_LOGO_SIZE}, QColor(), row);
     identity->addWidget(logo, 0, Qt::AlignVCenter);
     QVBoxLayout* nameColumn = new QVBoxLayout();
     nameColumn->setSpacing(ABOUT_NAME_SPACING);
@@ -1912,21 +1917,9 @@ void SettingsPage::buildVpnSection()
         }
         btnGroupLayout->addWidget(m_settingsPortLabel);
 
-        QPixmap clipPix(PORT_COPY_ICON_SIZE, PORT_COPY_ICON_SIZE);
-        clipPix.fill(Qt::transparent);
-        {
-            QPainter clipPainter(&clipPix);
-            QSvgRenderer clipRenderer(QStringLiteral(":/assets/clipboard2-plus.svg"));
-            clipRenderer.render(&clipPainter);
-            clipPainter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-            clipPainter.fillRect(clipPix.rect(), Qt::white);
-        }
-        QPushButton* portCopyBtn = new QPushButton(btnGroup);
+        CopyButton* portCopyBtn = new CopyButton(PORT_COPY_ICON_SIZE, btnGroup);
         portCopyBtn->setObjectName(QStringLiteral("portCopyBtn"));
-        portCopyBtn->setIcon(QIcon(clipPix));
-        portCopyBtn->setIconSize({PORT_COPY_ICON_SIZE, PORT_COPY_ICON_SIZE});
         portCopyBtn->setFixedSize(PORT_COPY_BTN_W, PORT_COPY_BTN_H);
-        portCopyBtn->setCursor(Qt::PointingHandCursor);
         portCopyBtn->setToolTip(tr("Copy to Clipboard"));
         connect(portCopyBtn, &QPushButton::clicked, this, [this]()
         {
@@ -2091,12 +2084,11 @@ void SettingsPage::updateAutoConnectServerButton() const
     else
     {
         // The flag at the left of a wider icon: the rest is the gap.
-        const qreal dpr = m_autoConnectServerButton->devicePixelRatioF();
-        QPixmap icon = blankPixmap(QSizeF(SERVER_FLAG_WIDTH + SERVER_FLAG_GAP, SERVER_FLAG_HEIGHT), dpr);
-        QPainter painter(&icon);
-        painter.drawPixmap(0, 0, flag.pixmap(QSize(SERVER_FLAG_WIDTH, SERVER_FLAG_HEIGHT), dpr));
-        painter.end();
-        m_autoConnectServerButton->setIcon(QIcon(icon));
+        const QSizeF size(SERVER_FLAG_WIDTH + SERVER_FLAG_GAP, SERVER_FLAG_HEIGHT);
+        m_autoConnectServerButton->setIcon(scaledIcon(size, [&flag](QPainter* painter)
+        {
+            flag.paint(painter, QRect(0, 0, SERVER_FLAG_WIDTH, SERVER_FLAG_HEIGHT));
+        }));
     }
 
     // The name in what the button's flag and padding leave of its room.

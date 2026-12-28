@@ -12,6 +12,7 @@
 #include "../rating/ratingStore.h"
 #include "../rating/relativeTime.h"
 #include "../widgets/sortArrowHeader.h"
+#include "../widgets/svgLabel.h"
 
 #include <QDateTime>
 #include <QDialogButtonBox>
@@ -266,8 +267,8 @@ ServerPropertiesDialog::ServerPropertiesDialog(VpnManager* manager, const QStrin
     {
         QHBoxLayout* header = new QHBoxLayout();
         header->setSpacing(HEADER_SPACING);
-        QLabel* flag = new QLabel(this);
-        flag->setPixmap(GeoUtils::svgPixmap(QStringLiteral(":/flags/") + m_countryCode.toLower(), FLAG_W, FLAG_H));
+        SvgLabel* flag = new SvgLabel(QStringLiteral(":/flags/") + m_countryCode.toLower(), {FLAG_W, FLAG_H},
+                                      QColor(), this);
         header->addWidget(flag, 0, Qt::AlignVCenter);
 
         QVBoxLayout* titles = new QVBoxLayout();

@@ -109,13 +109,13 @@ QIcon svgNavIcon(const QString& path, const QSize& size = {NAV_ICON_SIZE, NAV_IC
 {
     if (tintForTheme == false)
     {
-        return QIcon(GeoUtils::svgPixmap(path, size.width(), size.height()));
+        return GeoUtils::svgIcon(path, size);
     }
 
     const QColor tintColor = ThemeManager::isDark() == true
                                  ? QColor(Qt::white)
                                  : QColor(DARK_BG_R, DARK_BG_G, DARK_BG_B);
-    return QIcon(GeoUtils::svgPixmap(path, size.width(), size.height(), tintColor));
+    return GeoUtils::svgIcon(path, size, tintColor);
 }
 } // namespace
 
@@ -123,7 +123,7 @@ MainWindow::MainWindow(QWidget* parent)
     : QWidget(parent)
 {
     setWindowTitle(QStringLiteral("ProtonVPN"));
-    setWindowIcon(svgNavIcon(QStringLiteral(":/assets/proton-vpn-sign.svg"), {WINDOW_ICON_SIZE, WINDOW_ICON_SIZE}, false));
+    setWindowIcon(GeoUtils::svgDesktopIcon(QStringLiteral(":/assets/proton-vpn-sign.svg"), WINDOW_ICON_SIZE));
     setMinimumSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
     resize(INITIAL_WINDOW_WIDTH, INITIAL_WINDOW_HEIGHT);
 
@@ -884,7 +884,7 @@ void MainWindow::checkForUpdates()
 void MainWindow::refreshIcons()
 {
     // Logo button: render with original SVG colors (no tinting) - it's a branded icon.
-    setWindowIcon(svgNavIcon(QStringLiteral(":/assets/proton-vpn-sign.svg"), {WINDOW_ICON_SIZE, WINDOW_ICON_SIZE}, false));
+    setWindowIcon(GeoUtils::svgDesktopIcon(QStringLiteral(":/assets/proton-vpn-sign.svg"), WINDOW_ICON_SIZE));
     m_logoBtn->setIcon(svgNavIcon(QStringLiteral(":/assets/proton-vpn-sign.svg"), {LOGO_BTN_ICON_SIZE, LOGO_BTN_ICON_SIZE}, false));
     // Nav icons: monochrome utility icons - tint for legibility.
     m_countriesNavBtn->setIcon(svgNavIcon(QStringLiteral(":/assets/server-smart-routing.svg"), {NAV_ICON_SIZE, NAV_ICON_SIZE}));
@@ -1059,11 +1059,8 @@ void MainWindow::sendNotification(const QString& title, const QString& message) 
     if (AppConfig::instance().notifications() == false) return;
     if (m_trayIcon == nullptr) return; // notifications are delivered through the tray icon
 
-    // Render the ProtonVPN sign SVG into a pixmap to use as the notification icon.
-    const QPixmap iconPix = GeoUtils::svgPixmap(QStringLiteral(":/assets/proton-vpn-sign.svg"),
-                                                NOTIFICATION_ICON_SIZE);
-
-    m_trayIcon->showMessage(title, message, QIcon(iconPix), NOTIFICATION_DURATION_MS);
+    const QIcon icon = GeoUtils::svgDesktopIcon(QStringLiteral(":/assets/proton-vpn-sign.svg"), NOTIFICATION_ICON_SIZE);
+    m_trayIcon->showMessage(title, message, icon, NOTIFICATION_DURATION_MS);
 }
 
 // The tray icon for a state.
@@ -1089,7 +1086,7 @@ QIcon MainWindow::trayIconFor(const VpnState state)
             asset = QStringLiteral(":/assets/state-disconnected.svg");
             break;
     }
-    return QIcon(GeoUtils::svgPixmap(asset, TRAY_ICON_SIZE));
+    return GeoUtils::svgDesktopIcon(asset, TRAY_ICON_SIZE);
 }
 
 void MainWindow::updateTrayIcon(const VpnState state)

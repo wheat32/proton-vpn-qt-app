@@ -14,7 +14,7 @@
 #include "../rating/relativeTime.h"
 #include "../widgets/countryIndex.h"
 #include "../widgets/gripSplitter.h"
-#include "../widgets/pixmapCache.h"
+#include "../widgets/scaledIcon.h"
 #include "../widgets/serverContextMenu.h"
 
 #include <QAction>
@@ -95,15 +95,14 @@ constexpr int PF_DIALOG_MIN_WIDTH      = 420;
 
 QIcon searchIcon(const QColor& color)
 {
-    QPixmap pixmap = blankPixmap(QSizeF(SEARCH_ICON, SEARCH_ICON), qGuiApp->devicePixelRatio());
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(QPen(color, SEARCH_PEN, Qt::SolidLine, Qt::RoundCap));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawEllipse(QRectF(SEARCH_LENS_X, SEARCH_LENS_Y, SEARCH_LENS_D, SEARCH_LENS_D));
-    painter.drawLine(QPointF(SEARCH_HANDLE_X, SEARCH_HANDLE_Y), QPointF(SEARCH_HANDLE_END, SEARCH_HANDLE_END));
-    painter.end();
-    return QIcon(pixmap);
+    return scaledIcon(QSizeF(SEARCH_ICON, SEARCH_ICON), [&color](QPainter* painter)
+    {
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(QPen(color, SEARCH_PEN, Qt::SolidLine, Qt::RoundCap));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawEllipse(QRectF(SEARCH_LENS_X, SEARCH_LENS_Y, SEARCH_LENS_D, SEARCH_LENS_D));
+        painter->drawLine(QPointF(SEARCH_HANDLE_X, SEARCH_HANDLE_Y), QPointF(SEARCH_HANDLE_END, SEARCH_HANDLE_END));
+    });
 }
 
 // What a measurement's tooltip says: what it is, when it was measured, and

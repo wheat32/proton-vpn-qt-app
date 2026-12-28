@@ -1,4 +1,5 @@
 #include "natpmpcDialog.h"
+#include "../widgets/copyButton.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -10,7 +11,6 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QStyle>
-#include <QSvgRenderer>
 #include <QVBoxLayout>
 
 namespace
@@ -26,18 +26,6 @@ constexpr int NATPMPC_COPY_BTN_SIZE  = 28;
 constexpr int NATPMPC_COPY_ICON_SIZE = 16;
 constexpr int NATPMPC_BOTTOM_SPACING = 4;
 
-QIcon makeClipboardIcon(const int size)
-{
-    QPixmap pix(size, size);
-    pix.fill(Qt::transparent);
-    QPainter p(&pix);
-    QSvgRenderer renderer(QStringLiteral(":/assets/clipboard2-plus.svg"));
-    renderer.render(&p);
-    p.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    p.fillRect(pix.rect(), Qt::white);
-    p.end();
-    return {pix};
-}
 } // namespace
 
 NatpmpcDialog::NatpmpcDialog(QWidget* parent)
@@ -75,8 +63,6 @@ NatpmpcDialog::NatpmpcDialog(QWidget* parent)
     descLabel->setWordWrap(true);
     layout->addWidget(descLabel);
 
-    const QIcon clipIcon = makeClipboardIcon(NATPMPC_COPY_ICON_SIZE);
-
     auto addCmd = [&](const QString& distro, const QString& cmd)
     {
         layout->addWidget(new QLabel(distro, this));
@@ -92,9 +78,7 @@ NatpmpcDialog::NatpmpcDialog(QWidget* parent)
         edit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
         hbox->addWidget(edit, 1);
 
-        QPushButton* copyBtn = new QPushButton(row);
-        copyBtn->setIcon(clipIcon);
-        copyBtn->setIconSize({NATPMPC_COPY_ICON_SIZE, NATPMPC_COPY_ICON_SIZE});
+        CopyButton* copyBtn = new CopyButton(NATPMPC_COPY_ICON_SIZE, row);
         copyBtn->setFixedSize(NATPMPC_COPY_BTN_SIZE, NATPMPC_COPY_BTN_SIZE);
         copyBtn->setToolTip(tr("Copy to Clipboard"));
         copyBtn->setStyleSheet(QStringLiteral(

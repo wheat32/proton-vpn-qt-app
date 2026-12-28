@@ -5,6 +5,7 @@
 #include "../geoUtils.h"
 #include "../cli/platformUtils.h"
 #include "../widgets/styleUtils.h"
+#include "../widgets/svgLabel.h"
 
 #include <QClipboard>
 #include <QColor>
@@ -185,9 +186,8 @@ QPushButton* addLinkRow(QVBoxLayout* cardLayout, const QString& title, const QSt
     titleLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
     rowLayout->addWidget(titleLabel);
     rowLayout->addStretch();
-    QLabel* arrow = new QLabel(row);
-    arrow->setPixmap(GeoUtils::svgPixmap(QStringLiteral(":/assets/box-arrow-up-right.svg"), LINK_ICON, LINK_ICON,
-                                         LINK_ARROW));
+    SvgLabel* arrow = new SvgLabel(QStringLiteral(":/assets/box-arrow-up-right.svg"), {LINK_ICON, LINK_ICON},
+                                   LINK_ARROW, row);
     arrow->setAttribute(Qt::WA_TransparentForMouseEvents);
     rowLayout->addWidget(arrow);
     // A button sizes itself to its own text, of which it has none.
@@ -241,8 +241,8 @@ AboutDialog::AboutDialog(const QString& installedCliVersion, QWidget* parent)
 
     //  The app: its logo, name, what it is, and its version
     {
-        QLabel* logo = new QLabel(content);
-        logo->setPixmap(GeoUtils::svgPixmap(QStringLiteral(":/assets/proton-vpn-sign.svg"), LOGO_SIZE));
+        SvgLabel* logo = new SvgLabel(QStringLiteral(":/assets/proton-vpn-sign.svg"), {LOGO_SIZE, LOGO_SIZE},
+                                      QColor(), content);
         layout->addWidget(logo, 0, Qt::AlignHCenter);
         layout->addSpacing(HERO_SPACING);
         QLabel* name = new QLabel(tr("ProtonVPN Qt App"), content);

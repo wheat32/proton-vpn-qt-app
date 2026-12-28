@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QEvent>
-#include <QFile>
 #include <QFocusEvent>
 #include <QFrame>
 #include <QGuiApplication>
@@ -9,10 +8,9 @@
 #include <QIntValidator>
 #include <QKeyEvent>
 #include <QLineEdit>
-#include <QPainter>
 #include <QPushButton>
-#include <QSvgRenderer>
 #include <QVBoxLayout>
+#include "../geoUtils.h"
 
 // This is a styled replacement for QSpinBox that
 //  renders its up/down chevrons from SVG resources correctly,
@@ -168,26 +166,11 @@ protected:
     }
 
 private:
-    // Load an SVG from a Qt resource, patch currentColor to the current palette
-    // text color, and return a QIcon.  Called at construction and on palette change.
+    // In the current palette's text color. Called at construction and on palette change.
     static QIcon svgIcon(const QString& resource)
     {
-        QFile file(resource);
-        if (file.open(QIODevice::ReadOnly) == false)
-        {
-            return {};
-        }
-
-        QByteArray data = file.readAll();
-        const QColor textColor = QGuiApplication::palette().color(QPalette::WindowText);
-        data.replace("currentColor", textColor.name().toLatin1());
-
-        QSvgRenderer renderer(data);
-        QPixmap pixmap(ARROW_ICON_SIZE, ARROW_ICON_SIZE);
-        pixmap.fill(Qt::transparent);
-        QPainter painter(&pixmap);
-        renderer.render(&painter);
-        return QIcon(pixmap);
+        return GeoUtils::svgIcon(resource, {ARROW_ICON_SIZE, ARROW_ICON_SIZE},
+                                 QGuiApplication::palette().color(QPalette::WindowText));
     }
 
     QPushButton* makeArrowBtn(const QString& resource)

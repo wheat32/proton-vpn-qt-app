@@ -67,7 +67,10 @@ QString runAsCli(const QString& shell, const QString& script, const SigninTermin
     {
         return {};
     }
-    ::write(ends.controller, answer.constData(), static_cast<size_t>(answer.size()));
+    if (::write(ends.controller, answer.constData(), static_cast<size_t>(answer.size())) != answer.size())
+    {
+        return {};
+    }
     process.waitForFinished(FINISH_TIMEOUT_MS);
     return QString::fromUtf8(process.readAllStandardOutput());
 }
